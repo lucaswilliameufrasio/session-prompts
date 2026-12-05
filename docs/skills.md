@@ -56,6 +56,27 @@ Check the current OpenCode and Claude Code documentation for the exact
 discovery paths of your installed versions before relying on them; restart the
 session after adding skills.
 
+## Shared layout used on a multi-agent machine
+
+When several agents share skills, keep one source in `~/.agents/skills` and
+link each agent to it (relative links, like the `npx skills` layout):
+
+```sh
+for s in task-session-prompt session-prompts task-delivery; do
+  ln -s "TOOLKIT/skills/$s" ~/.agents/skills/$s
+  ln -s ../../.agents/skills/$s ~/.claude/skills/$s          # Claude Code (OpenCode reads it too)
+  ln -s ../../.agents/skills/$s ~/.grok/skills/$s            # Grok
+  ln -s ../../../.agents/skills/$s ~/.gemini/config/skills/$s  # Antigravity (agy)
+done
+```
+
+- Grok reads `~/.grok/`, `~/.agents/`, `~/.claude/` and `~/.cursor/` `skills/`
+  and deduplicates by name; check with `grok inspect`.
+- Antigravity reads `~/.gemini/config/skills/` globally and `.agents/skills/`
+  in workspaces.
+- OpenCode reads `~/.config/opencode/skills/` and the Claude-compatible
+  `~/.claude/skills/` (unless `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS` is set).
+
 ## Without skills
 
 Every prompt produced by `start` and `generate` is self-contained, so a
