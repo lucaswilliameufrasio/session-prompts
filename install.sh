@@ -159,7 +159,7 @@ if [ "$copy_files" -eq 1 ]; then
   stage="$install_root/.$new_version.new.$$"
   staged="$stage"
   mkdir -- "$stage"
-  for item in bin session_prompts skills templates bootstrap docs examples README.md CHANGELOG.md install.sh; do
+  for item in bin session_prompts skills templates bootstrap docs examples README.md CHANGELOG.md LICENSE install.sh; do
     if [ -e "$source_dir/$item" ]; then
       cp -R -- "$source_dir/$item" "$stage/"
     fi

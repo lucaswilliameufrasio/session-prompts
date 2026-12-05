@@ -131,3 +131,7 @@ against two synthetic Git repositories and a temporary SQLite database. Herdr,
 `gh` and the harnesses are **fakes** in that suite (simulated launcher tests).
 Real Herdr verification is separate and recorded in
 [docs/verification.md](docs/verification.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

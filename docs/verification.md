@@ -75,8 +75,8 @@ therefore also requires the exact-prompt argv match.
   directory, skill links that never overwrite real directories or foreign
   links, deterministic package with checksums, offline remote installer, and a
   tampered archive refused. `publish-release.sh` refuses `LOCAL-ONLY` assets.
-- v0.1.0 prepared locally (commit `3d21ca0`, annotated tag `v0.1.0`), packaged
-  with the gate passing at that commit, and installed on the development
+- v0.1.0 prepared locally (annotated tag `v0.1.0`), packaged with the gate
+  passing at the tagged commit (recorded in the release notes), and installed on the development
   machine with `session-prompts-installer.sh --from-dir ... --skills`.
 - Not verified: `curl | sh` download from GitHub and `publish-release.sh`
   against GitHub (no repository exists yet; nothing was pushed or published);
