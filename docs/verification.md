@@ -1,0 +1,68 @@
+# Verification record
+
+Revision verified: `5a46e7adbc180521dcaf48f9f4a6c555e6c925ce` (2026-12-05), Linux,
+Python 3.14.10, Herdr 0.9.3.
+
+## Simulated (automated suite: `scripts/check.sh`, 16 tests, all passing)
+
+Runs the CLI as a subprocess from a temporary directory outside the toolkit,
+against two synthetic Git repositories and a temporary SQLite database. Herdr,
+`gh`, Claude Code and OpenCode are **fakes** (`tests/fakes/`). The fake Herdr
+spawns the submitted command as a real process and reports its real `/proc`
+argv, so the runner and argv preservation are exercised end to end.
+
+| Requirement | Test |
+| --- | --- |
+| Identical visible ids stay distinct (Markdown `T-1` in two repos, `#1` in two GitHub repos) | `test_identical_visible_ids_stay_distinct` |
+| Reimports deduplicate; batch notes kept | `test_reimport_is_deduplicated_and_batch_note_kept` |
+| Conflicting prompts kept until one is archived; archive/unarchive | `test_conflicting_prompts_are_kept_until_archived` |
+| Retrieve prompts; `show --body`, `show --command` | `test_show_body_and_command` |
+| `start` with an empty store; routed to a non-focused workspace by id | `test_start_with_empty_store_routes_to_selected_workspace` |
+| Multiline prompt with spaces, quotes, `$`, backslash, leading `--` preserved exactly | `test_launch_by_workspace_id_preserves_multiline_prompt`, `test_exec_runs_in_current_terminal_without_herdr` |
+| Ambiguous and missing workspace labels create no tab | `test_ambiguous_and_missing_workspace_create_no_tab` |
+| Missing harness / checkout / unsupported harness fail before any Herdr call | `test_missing_harness_and_checkout_fail_before_any_tab` |
+| Startup failure after tab creation reports the existing tab, no second tab | `test_startup_failure_after_tab_reports_existing_tab_only` |
+| Submission failure, wrong cwd, wrong workspace detected after tab creation | `test_command_submission_and_destination_failures` |
+| `generate` drafts only, saves nothing, unresolved checkout stays `UNRESOLVED` | `test_generate_opens_drafting_session_without_saving` |
+| `next`: priority order, blockers, unknown status never ready, data age | `test_next_ranks_ready_work_and_never_treats_unknown_as_ready` |
+| GitHub via `gh` (fake), manual `record`, adapter boundary (synthetic) | `test_github_source_via_gh_and_manual_and_adapter_paths` |
+| A passing build does not mark an unverified criterion complete | `test_passing_build_does_not_accept_unverified_criterion` |
+| Database inside Git refused | `test_database_inside_git_is_refused` |
+
+## Real Herdr (manual, once, no agent session)
+
+Against the real Herdr server, with a **fake harness** installed as `claude`
+(a script that sleeps; no agent was started), from a temporary database:
+
+- `launch` resolved a workspace by its label to its id while a different
+  workspace was focused, created a tab and its root pane there, and reported
+  `Startup: confirmed`.
+- `herdr tab get` and `herdr pane get` reported the resolved `workspace_id` and the
+  pane cwd equal to the synthetic checkout.
+- The confirmation required the prompt (three lines with double spaces,
+  quotes, `$HOME`, a backslash and a leading `--`) to appear as one identical
+  argv element in `herdr pane process-info --pane`; it did.
+- The tab was closed afterwards with `herdr tab close <tab_id>`.
+- `doctor`, `--dry-run` for `generate`/`launch`/`start`, and the missing
+  workspace error were also run against the real `herdr workspace list`.
+
+Observed: environment variables of the calling shell do not reach the pane
+(the pane shell inherits the Herdr server's environment). The launcher does
+not depend on them; the spec file carries everything.
+
+Observed: Herdr's agent detection reported `agent: claude` for the fake
+script named `claude`, so detection is a weak signal on its own. The launcher
+therefore also requires the exact-prompt argv match.
+
+## Not verified
+
+- A real Claude Code or OpenCode session started through `launch`, `start` or
+  `generate` (not opened, by request). Their entry points come from their
+  `--help`: `claude [--name] <prompt>`, `opencode <dir> --prompt <prompt>`.
+- GitHub Issues against the real API (only the fake `gh`).
+- Any real Jira or other tracker; only the adapter boundary and manual path.
+- The manual bootstrap prompt executed end to end by an agent.
+- Skill discovery inside Claude Code / OpenCode (installation is documented,
+  not performed).
+- macOS; fish/zsh/bash pane shells beyond the one in use (the submitted
+  command uses only quoting valid in all three).
