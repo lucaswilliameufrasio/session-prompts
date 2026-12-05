@@ -40,9 +40,10 @@ Check before moving on:
   start Herdr first.
 - `gh` is only needed for GitHub Issues.
 
-Optional: make the command available by name (`ln -s
-$TOOLKIT/bin/session-prompts ~/.local/bin/session-prompts`). The rest of the
-guide uses `$SP` so it works either way:
+Optional: install the command by name with `sh $TOOLKIT/install.sh --skills`
+(see [releasing.md](releasing.md)); then `session-prompts --version` prints
+`session-prompts vX.Y.Z`. The rest of the guide uses `$SP` so it works either
+way:
 
 ```sh
 SP=$TOOLKIT/bin/session-prompts

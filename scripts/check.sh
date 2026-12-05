@@ -7,6 +7,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
+sh -n "$root/install.sh" "$root"/scripts/*.sh
 python3 -m py_compile "$root"/session_prompts/*.py "$root"/bin/session-prompts "$root"/tests/*.py "$root"/tests/fakes/*.py "$root"/tests/fakes/herdr "$root"/tests/fakes/gh
 python3 "$root/bin/session-prompts" --help >/dev/null
 python3 "$root/tests/test_toolkit.py" "$@"
+python3 "$root/tests/test_install.py" "$@"

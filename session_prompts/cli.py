@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import acceptance, readiness
+from . import __version__, acceptance, readiness
 from .config import ENTRYPOINT, TOOLKIT_ROOT, ConfigError, config_path, data_dir, default_db_path, load_config
 from .harness import HarnessError, resolve_harness
 from .herdr import Herdr, HerdrError
@@ -430,6 +430,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Save, prioritize and launch task session prompts across repositories.",
         epilog="Database: --db, else $SESSION_PROMPTS_DB, else $XDG_DATA_HOME/session-prompts/prompts.db.",
     )
+    parser.add_argument("--version", action="version", version=f"session-prompts v{__version__}")
     parser.add_argument("--db", help="SQLite database path (must be outside any Git work tree)")
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 

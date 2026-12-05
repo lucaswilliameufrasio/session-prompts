@@ -18,6 +18,7 @@ Guides:
 - [Teaching guide](docs/teaching-guide.md) - for someone teaching the workflow to another person.
 - [Making the skills available](docs/skills.md) - OpenCode and Claude Code, per project or personal.
 - [Task sources](docs/task-sources.md) - GitHub, Markdown, other trackers and the manual path.
+- [Installing and releasing](docs/releasing.md) - installer, versions, release flow.
 
 ## Layout
 
@@ -31,21 +32,25 @@ Guides:
 | `templates/` | Kickoff prompts used by `start`/`generate`, prompt batch template |
 | `bootstrap/manual-bootstrap-prompt.md` | Copyable prompt for machines without the toolkit |
 | `examples/` | Synthetic tasks, config sample and evidence ledger |
-| `tests/` | End-to-end suite (simulated Herdr, gh and harnesses) |
+| `install.sh` | Version-aware installer (`~/.local/bin`, optional skill links) |
+| `scripts/` | `check.sh` (local gate), `prepare-release.sh`, `package-release.sh`, `publish-release.sh`, remote installer |
+| `tests/` | End-to-end suite (simulated Herdr, gh and harnesses) and installer/release tests |
 
-## Setup (repeatable, nothing global)
-
-```sh
-git clone <this repository> ~/projects/session-prompts   # or use your copy
-~/projects/session-prompts/bin/session-prompts doctor
-```
-
-Optional, so `session-prompts` works by name from any directory (a per-user
-symlink; skip it if you prefer the full path):
+## Install
 
 ```sh
-ln -s ~/projects/session-prompts/bin/session-prompts ~/.local/bin/session-prompts
+sh install.sh --skills          # from this checkout or an extracted release archive
+session-prompts --version
+session-prompts doctor
 ```
+
+Installs a versioned copy under `~/.local/share/session-prompts/releases/`,
+links `~/.local/bin/session-prompts`, and with `--skills` links the bundled
+skills for Claude Code, OpenCode, Grok and Antigravity. Same version: no-op;
+older: refused without `--allow-downgrade`. Published releases also ship a
+`curl | sh` installer. Details, uninstall and the release flow
+(`prepare-release.sh` → `package-release.sh` → `publish-release.sh`) are in
+[docs/releasing.md](docs/releasing.md).
 
 Storage: one SQLite database outside Git, shared across projects. Default
 `$XDG_DATA_HOME/session-prompts/prompts.db` (`~/.local/share/...`). Override with
