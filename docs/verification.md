@@ -66,3 +66,18 @@ therefore also requires the exact-prompt argv match.
   not performed).
 - macOS; fish/zsh/bash pane shells beyond the one in use (the submitted
   command uses only quoting valid in all three).
+
+## Installer and release (v0.1.0)
+
+- `scripts/check.sh` now also runs `tests/test_install.py` (5 tests, temporary
+  HOME): fresh install, same-version no-op, update, refused and allowed
+  downgrade, unknown install needing `--force`, command running from any
+  directory, skill links that never overwrite real directories or foreign
+  links, deterministic package with checksums, offline remote installer, and a
+  tampered archive refused. `publish-release.sh` refuses `LOCAL-ONLY` assets.
+- v0.1.0 prepared locally (commit `3d21ca0`, annotated tag `v0.1.0`), packaged
+  with the gate passing at that commit, and installed on the development
+  machine with `session-prompts-installer.sh --from-dir ... --skills`.
+- Not verified: `curl | sh` download from GitHub and `publish-release.sh`
+  against GitHub (no repository exists yet; nothing was pushed or published);
+  macOS.
