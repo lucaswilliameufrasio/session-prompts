@@ -1,0 +1,14 @@
+{
+  "task": "markdown:local/path/to/demo-repo-a#T-1",
+  "revision": "0123abc",
+  "endpoint": "local",
+  "gates": [
+    {"name": "build", "status": "pass", "revision": "0123abc"},
+    {"name": "unit tests", "status": "pass", "revision": "0123abc"}
+  ],
+  "criteria": [
+    {"id": "AC1", "text": "greet NAME prints Hello, NAME!",
+     "evidence": [{"kind": "test", "ref": "tests/test_greet.py::test_name", "status": "pass", "revision": "0123abc"}]},
+    {"id": "AC2", "text": "greet without a name exits 2 with usage", "evidence": []}
+  ]
+}

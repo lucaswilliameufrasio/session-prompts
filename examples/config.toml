@@ -1,0 +1,21 @@
+# Copy to ~/.config/session-prompts/config.toml (or set SESSION_PROMPTS_CONFIG).
+
+[defaults]
+# harness = "claude"        # used when --harness is omitted
+# workspace = "tasks"       # used when --workspace is omitted (still resolved exactly)
+
+# Map a source project to a local checkout: "<instance>/<project>" = "<path>".
+[checkouts]
+# "github.com/owner/repo" = "~/code/repo"
+# "acme.atlassian.net/ABC" = "~/code/abc-service"
+
+# Integration boundary for trackers without a built-in reader: a command that
+# prints one task as JSON {title, status, priority, depends_on, acceptance, body, url}.
+# Placeholders: {key} {source} {instance} {project} {task_id}
+[adapters.jira]
+# command = ["my-jira-export", "{instance}", "{task_id}"]
+
+# Override harness binaries (absolute path or name on PATH).
+[harness]
+# claude = "claude"
+# opencode = "opencode"

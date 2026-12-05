@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Fake Herdr CLI for simulated launcher tests (NOT real Herdr).
+
+State lives in $FAKE_HERDR_STATE (JSON). `pane run` really spawns the command
+with `sh -c "exec <command>"` in the tab cwd, so the runner and harness run as
+real processes; `pane process-info --pane` reports their /proc cmdline.
+Behaviour knobs in state: fail_tab_create, fail_run, wrong_workspace, wrong_cwd.
+"""
+import json
+import os
+import subprocess
+import sys
+
+STATE = os.environ["FAKE_HERDR_STATE"]
+
+
+def load():
+    with open(STATE) as f:
+        return json.load(f)
+
+
+def save(state):
+    with open(STATE, "w") as f:
+        json.dump(state, f)
+
+
+def out(kind, result):
+    print(json.dumps({"id": f"cli:{kind}", "result": result}))
+
+
+def fail(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def cmdline(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            raw = f.read()
+    except OSError:
+        return None
+    if not raw:
+        return None
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            if f.read().split(") ")[1].startswith("Z"):
+                return None
+    except OSError:
+        return None
+    return [p.decode() for p in raw.rstrip(b"\0").split(b"\0")]
+
+
+def pane_view(state, pane_id):
+    pane = state["panes"].get(pane_id)
+    if pane is None:
+        fail(f"pane not found: {pane_id}")
+    argv = cmdline(pane["pid"]) if pane.get("pid") else None
+    agent, status = None, "unknown"
+    if argv:
+        for part in argv[:3]:
+            name = os.path.basename(part)
+            if name in ("claude", "opencode"):
+                agent, status = name, "idle"
+    return pane, argv, agent, status
+
+
+def main(args):
+    state = load()
+    state.setdefault("calls", []).append(args)
+    save(state)
+    if args[:2] == ["workspace", "list"]:
+        out("workspace:list", {"type": "workspace_list", "workspaces": state["workspaces"]})
+    elif args[:2] == ["tab", "create"]:
+        if state.get("fail_tab_create"):
+            fail("simulated tab creation failure")
+        opts = dict(zip(args[2::2], args[3::2]))
+        ws = opts["--workspace"]
+        if ws not in {w["workspace_id"] for w in state["workspaces"]}:
+            fail(f"workspace not found: {ws}")
+        n = state.setdefault("counter", 0) + 1
+        state["counter"] = n
+        tab_id, pane_id = f"{ws}:t{n}", f"{ws}:p{n}"
+        real_ws = "wX" if state.get("wrong_workspace") else ws
+        cwd = "/" if state.get("wrong_cwd") else opts["--cwd"]
+        state.setdefault("tabs", {})[tab_id] = {"tab_id": tab_id, "workspace_id": real_ws, "label": opts.get("--label")}
+        state.setdefault("panes", {})[pane_id] = {"pane_id": pane_id, "tab_id": tab_id, "workspace_id": real_ws,
+                                                   "cwd": cwd, "pid": None}
+        save(state)
+        out("tab:create", {"tab": {"tab_id": tab_id, "workspace_id": real_ws, "label": opts.get("--label")},
+                           "root_pane": {"pane_id": pane_id, "tab_id": tab_id, "workspace_id": real_ws,
+                                         "cwd": cwd, "agent_status": "unknown"}})
+    elif args[:2] == ["tab", "get"]:
+        tab = state.get("tabs", {}).get(args[2]) or fail(f"tab not found: {args[2]}")
+        out("tab:get", {"tab": tab, "type": "tab_info"})
+    elif args[:2] == ["tab", "close"]:
+        state.get("tabs", {}).pop(args[2], None)
+        save(state)
+        out("tab:close", {})
+    elif args[:2] == ["pane", "run"]:
+        if state.get("fail_run"):
+            fail("simulated command submission failure")
+        pane = state["panes"].get(args[2]) or fail("pane not found")
+        command = " ".join(args[3:])
+        proc = subprocess.Popen(["sh", "-c", "exec " + command], cwd=pane["cwd"], start_new_session=True,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pane["pid"] = proc.pid
+        pane["command"] = command
+        state.setdefault("pids", []).append(proc.pid)
+        save(state)
+        out("pane:run", {})
+    elif args[:2] == ["pane", "get"]:
+        pane, argv, agent, status = pane_view(state, args[2])
+        view = {k: v for k, v in pane.items() if k not in ("pid", "command")}
+        view.update({"agent": agent, "agent_status": status})
+        out("pane:get", {"pane": view, "type": "pane_info"})
+    elif args[:2] == ["pane", "process-info"]:
+        if len(args) < 4 or args[2] != "--pane":
+            fail("unknown option: " + " ".join(args[2:]))
+        pane, argv, _, _ = pane_view(state, args[3])
+        procs = [{"argv": argv}] if argv else []
+        out("pane:process_info", {"process_info": {"foreground_processes": procs}})
+    else:
+        fail("fake herdr: unsupported command " + " ".join(args))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
