@@ -56,8 +56,9 @@ mkdir "$output"
 output=$(CDPATH='' cd -- "$output" && pwd)
 revision=$(git rev-parse HEAD)
 printf '%s\n' "$revision" > "$output/COMMIT"
-if [ -n "$dirty" ]; then
-  echo "DO NOT PUBLISH: built from a working tree with local changes." > "$output/LOCAL-ONLY"
+if [ -n "$allow_dirty" ]; then
+  # Rehearsal: tag and cleanliness were not enforced, so these assets are never publishable.
+  echo "DO NOT PUBLISH: rehearsal built with --allow-dirty (tag and clean tree not enforced)." > "$output/LOCAL-ONLY"
 fi
 
 # Deterministic archive of tracked (and, when dirty, untracked non-ignored) files.
