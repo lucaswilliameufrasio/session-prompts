@@ -49,7 +49,7 @@ def md_task(task_id: str, title: str, status: str | None, priority: str | None =
 
 class ToolkitTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="sp-test-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="sp-test-")).resolve()  # macOS: /var -> /private/var
         self.outside = self.tmp / "elsewhere"
         self.outside.mkdir()
         self.db = self.tmp / "data" / "prompts.db"
@@ -81,6 +81,8 @@ class ToolkitTest(unittest.TestCase):
             "FAKE_HARNESS_LOG": str(self.harness_log),
             "FAKE_HARNESS_SLEEP": "20",
         }
+        if os.environ.get("FAKE_HERDR_NO_PROC"):  # emulate macOS (no /proc) in the fake Herdr
+            self.env["FAKE_HERDR_NO_PROC"] = "1"
 
     def tearDown(self):
         try:

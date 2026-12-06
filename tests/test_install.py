@@ -23,7 +23,7 @@ VERSION = subprocess.run(["python3", str(TOOLKIT / "bin" / "session-prompts"), "
 
 class InstallTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="sp-install-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="sp-install-")).resolve()  # macOS: /var -> /private/var
         self.home = self.tmp / "home"
         self.home.mkdir()
         # Real interpreter first: version-manager shims may refuse to run under a temporary HOME.

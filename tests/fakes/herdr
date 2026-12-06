@@ -44,7 +44,7 @@ def _alive(pid):
 def cmdline(pid):
     """Foreground argv of pid: /proc on Linux; elsewhere (macOS) the argv the fake
     harness recorded for its pid (exec keeps the pid), else `ps` for the runner phase."""
-    if os.path.isdir("/proc"):
+    if os.path.isdir("/proc") and not os.environ.get("FAKE_HERDR_NO_PROC"):  # set to exercise the macOS path
         try:
             with open(f"/proc/{pid}/cmdline", "rb") as f:
                 raw = f.read()
@@ -62,8 +62,10 @@ def cmdline(pid):
     if log and os.path.exists(os.path.join(log, f"{pid}.json")):
         with open(os.path.join(log, f"{pid}.json")) as f:
             return json.load(f)["argv"]
-    out = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
-    return out.split() if out else None
+    # Before the harness records its argv only the process name is known; never return a
+    # whitespace-split command line, which would look like a harness with a mangled prompt.
+    out = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return [os.path.basename(out)] if out else None
 
 
 def pane_view(state, pane_id):
