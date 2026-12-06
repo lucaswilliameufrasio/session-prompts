@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0] - 2026-12-06
+
+### Documentation
+
+- Record v0.1.0 publication and installer check
+
+### Features
+
+- Support Grok and Antigravity harnesses; add Linux and macOS CI
+- Reply language for kickoffs and skills, never from the system locale
+
+### Testing
+
+- Fix macOS CI 
 ## [0.1.0] - 2026-12-05
 
 ### Bug Fixes
@@ -11,6 +25,7 @@ All notable changes to this project will be documented in this file.
 ### Chores
 
 - Add MIT license and neutral examples
+- V0.1.0
 
 ### Documentation
 
