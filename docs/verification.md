@@ -78,6 +78,9 @@ therefore also requires the exact-prompt argv match.
 - v0.1.0 prepared locally (annotated tag `v0.1.0`), packaged with the gate
   passing at the tagged commit (recorded in the release notes), and installed on the development
   machine with `session-prompts-installer.sh --from-dir ... --skills`.
-- Not verified: `curl | sh` download from GitHub and `publish-release.sh`
-  against GitHub (no repository exists yet; nothing was pushed or published);
-  macOS.
+- Published as https://github.com/lucaswilliameufrasio/session-prompts/releases/tag/v0.1.0
+  with `scripts/publish-release.sh`. The real `curl | sh` installer
+  (`releases/latest/download/session-prompts-installer.sh`) was then run once in
+  a temporary HOME: it downloaded, verified the checksum, installed v0.1.0 and
+  linked the skills.
+- Not verified: macOS.
