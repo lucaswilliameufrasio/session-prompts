@@ -13,6 +13,9 @@ task yourself. Values:
 - HARNESS: `<claude | opencode | grok | agy>`
 - WORKSPACE: `<Herdr workspace id or exact label>`
 - ENDPOINT: `<local | commit | pr | merge | release | deploy>` (default `local`)
+- REPLY_LANGUAGE: `<language tag such as pt-BR, or leave empty>` - the language the new session
+  uses with the person. If empty, the kickoff says "the language they write in". Never fill it
+  from the system locale.
 
 Check every Herdr command with `--help` before relying on it. Stop and report
 at the first failed step. Once a tab exists, never create another one
@@ -46,6 +49,8 @@ automatically.
 
    ```text
    Delivery session for TASK. This prompt is self-contained.
+   Reply to the user in REPLY_LANGUAGE.   (if empty: Reply to the user in the language they write in.)
+   Keep commands, paths, IDs and quoted acceptance criteria verbatim.
    Checkout: CHECKOUT. Authorized endpoint: ENDPOINT (do not go beyond it).
    1. Read the task from its source now; it owns scope, acceptance criteria,
       dependencies, priority and status. Flag missing facts; do not invent them.

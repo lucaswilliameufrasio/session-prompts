@@ -25,6 +25,20 @@ session's operating context.
   (`[checkouts]` in the session-prompts config) or the repository that versions
   a Markdown task. Otherwise write `UNRESOLVED`.
 
+## Language
+
+Talk to the person in the language they explicitly request; otherwise the
+language they are writing in; otherwise ask once. The system locale may be
+offered only as a suggestion when asking, never used as the answer.
+Drafted prompts are reusable artifacts and stay in English. End each draft
+with one reply-language line for the session that will run it, for example
+`Reply to the user in Brazilian Portuguese (pt-BR).`; when no language was
+requested, use `Reply to the user in the language they write in.` and leave
+the `reply-language` attribute empty. Your explanation around the drafts
+(order, conflicts, questions) is in the person's language. Keep commands,
+flags, paths, IDs, task references and acceptance-criteria text quoted from
+the source verbatim.
+
 ## Read each task
 
 | Source | How to read |
@@ -75,13 +89,16 @@ can be saved unchanged:
 Recommended order, conflicts, MISSING facts and open questions.
 <!-- /batch-note -->
 
-<!-- session-prompt task="github:github.com/owner/repo#12" checkout="/abs/path/repo" title="Short title" priority="P1" endpoint="pr" -->
-...prompt body...
+<!-- session-prompt task="github:github.com/owner/repo#12" checkout="/abs/path/repo" title="Short title" priority="P1" endpoint="pr" reply-language="pt-BR" -->
+...prompt body, in English...
+
+Reply to the user in Brazilian Portuguese (pt-BR).
 <!-- /session-prompt -->
 ```
 
 Attributes: `task` (required), `checkout` (path or `UNRESOLVED`), `title`,
-`priority` (`P0`-`P4`, `high`, ...), `endpoint`. A template lives in
+`priority` (`P0`-`P4`, `high`, ...), `endpoint`, `reply-language` (a tag such
+as `pt-BR`, stored as metadata; it does not change the prompt's identity). A template lives in
 `templates/prompt-batch.md` in the toolkit.
 
 After presenting drafts, stop. Tell the user how to save them after review:

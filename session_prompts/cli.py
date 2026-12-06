@@ -15,7 +15,8 @@ from .config import ENTRYPOINT, TOOLKIT_ROOT, ConfigError, config_path, data_dir
 from .harness import HarnessError, resolve_harness
 from .herdr import Herdr, HerdrError
 from .importer import ImportFormatError, parse_batch, title_from_body
-from .kickoff import ENDPOINTS, drafts_filename, generate_kickoff, normalize_endpoint, start_kickoff
+from .kickoff import (ENDPOINTS, FALLBACK_REPLY_LINE, drafts_filename, generate_kickoff, normalize_endpoint,
+                      normalize_reply_language, reply_line, start_kickoff, with_reply_line)
 from .launcher import LaunchError, exec_here, launch_in_herdr, run_spec, validate_checkout
 from .sources import SourceError, TaskInfo, fetch, list_github, scan_markdown_dir
 from .store import Store, StoreError
@@ -61,6 +62,25 @@ def _ts(value: float | None) -> str:
     return "-" if not value else time.strftime("%Y-%m-%d %H:%M", time.localtime(value))
 
 
+def _reply_language(explicit: str | None, row=None, config=None) -> tuple[str | None, str]:
+    """Resolve the language the receiving session uses with the person.
+
+    Order: explicit --reply-language; the saved prompt's metadata; [defaults] reply_language in the
+    local config; otherwise None (the kickoff says to reply in the language the person writes in).
+    The system locale is never consulted.
+    """
+    tag = normalize_reply_language(explicit)
+    if tag:
+        return tag, "--reply-language"
+    if row is not None and row["reply_language"]:
+        return row["reply_language"], "saved prompt"
+    config = config or load_config()
+    tag = normalize_reply_language(config.defaults.get("reply_language"))
+    if tag:
+        return tag, "config default"
+    return None, "not set"
+
+
 def _label(ref_or_key: str, title: str | None) -> str:
     try:
         short = parse_ref(ref_or_key).short
@@ -92,7 +112,7 @@ def cmd_import(args) -> int:
         from .importer import Batch, PromptEntry
         batch = Batch(note=args.note, prompts=[PromptEntry(
             task=args.task, body=text, checkout=args.checkout, title=args.title,
-            priority=args.priority, endpoint=args.endpoint)])
+            priority=args.priority, endpoint=args.endpoint)])  # reply language applied below
         if not text.strip():
             raise CliError("empty prompt body")
     else:
@@ -102,6 +122,8 @@ def cmd_import(args) -> int:
     if not batch.prompts:
         raise CliError("no prompts found (expected <!-- session-prompt task=\"...\" --> blocks or JSON)")
     entries = [(parse_ref(e.task, base_dir=base), e) for e in batch.prompts]  # validate all refs first
+    for _, e in entries:
+        normalize_reply_language(e.reply_language)
     store = _store(args)
     batch_id = None
     if any(not store.has_identical(ref.key, entry.body) for ref, entry in entries):
@@ -109,10 +131,12 @@ def cmd_import(args) -> int:
     added = skipped = 0
     for ref, entry in entries:
         endpoint = normalize_endpoint(entry.endpoint) if entry.endpoint else None
+        reply = normalize_reply_language(entry.reply_language) or normalize_reply_language(args.reply_language)
         result = store.add_prompt(
             ref=ref, body=entry.body, title=entry.title or title_from_body(entry.body),
             checkout=_resolve_prompt_checkout(entry.checkout, ref, base, config),
             priority=normalize_priority(entry.priority), endpoint=endpoint, batch_id=batch_id,
+            reply_language=reply,
         )
         added += result.action == "added"
         skipped += result.action == "skipped"
@@ -145,13 +169,16 @@ def cmd_list(args) -> int:
     return 0
 
 
-def _launch_command(row, harness: str | None, workspace: str | None) -> str:
+def _launch_command(row, harness: str | None, workspace: str | None, reply: str | None = None) -> str:
     entry = shlex.quote(str(ENTRYPOINT))
+    tag, source = _reply_language(reply, row)
+    flag = f" --reply-language {tag}" if reply else ""
     return (
+        f"# reply language: {tag or 'the language the person writes in'} ({source})\n"
         f"session-prompts launch {row['id']} --harness {harness or '<claude|opencode|grok|antigravity>'} "
-        f"--workspace {shlex.quote(workspace) if workspace else '<workspace-id-or-label>'}\n"
+        f"--workspace {shlex.quote(workspace) if workspace else '<workspace-id-or-label>'}{flag}\n"
         f"# without Herdr, in the current terminal:\n"
-        f"session-prompts exec {row['id']} --harness {harness or '<claude|opencode|grok|antigravity>'}\n"
+        f"session-prompts exec {row['id']} --harness {harness or '<claude|opencode|grok|antigravity>'}{flag}\n"
         f"# if session-prompts is not on PATH: {entry} launch {row['id']} ..."
     )
 
@@ -163,7 +190,7 @@ def cmd_show(args) -> int:
         sys.stdout.write(row["body"])
         return 0
     if args.command:
-        print(_launch_command(row, args.harness, args.workspace))
+        print(_launch_command(row, args.harness, args.workspace, args.reply_language))
         return 0
     batch = store.get_batch(row["batch_id"]) if row["batch_id"] else None
     print(f"Prompt #{row['id']} ({row['status']})")
@@ -171,6 +198,8 @@ def cmd_show(args) -> int:
     print(f"  Title:     {row['title'] or '-'}")
     print(f"  Checkout:  {row['checkout'] or 'UNRESOLVED (set with session-prompts set-checkout)'}")
     print(f"  Priority:  {format_priority(row['priority'])}   Endpoint: {row['endpoint'] or 'local (default)'}")
+    tag, source = _reply_language(None, row)
+    print(f"  Reply in:  {tag or 'the language the person writes in'} ({source})")
     print(f"  Created:   {_ts(row['created_at'])}   Launched: {_ts(row['launched_at'])}")
     if batch is not None:
         print(f"  Batch:     #{batch['id']} from {batch['source_name']}")
@@ -203,6 +232,15 @@ def cmd_set_checkout(args) -> int:
     store = _store(args)
     store.set_checkout(args.id, validate_checkout(args.path))
     print(f"prompt #{args.id} checkout set")
+    return 0
+
+
+def cmd_set_reply_language(args) -> int:
+    store = _store(args)
+    tag = None if args.tag.lower() in ("none", "unset", "-") else normalize_reply_language(args.tag)
+    store.set_reply_language(args.id, tag)
+    shown = tag or "unset (falls back to the config default, then the person's language)"
+    print(f"prompt #{args.id} reply language: {shown}")
     return 0
 
 
@@ -294,12 +332,13 @@ def cmd_launch(args) -> int:
         raise CliError(f"prompt #{row['id']} has no recorded checkout; set one with "
                        f"`session-prompts set-checkout {row['id']} <path>`")
     title = _label(row["task_key"], row["title"])
+    prompt = with_reply_line(row["body"], _reply_language(args.reply_language, row)[0])
     herdr = Herdr()
     if args.dry_run:
-        return _print_plan(herdr, workspace, row["checkout"], harness, title, row["body"])
+        return _print_plan(herdr, workspace, row["checkout"], harness, title, prompt)
     return _finish(launch_in_herdr(
         store=store, herdr=herdr, harness=harness, workspace=workspace, checkout=row["checkout"],
-        title=title, prompt=row["body"], mode="launch", prompt_id=row["id"], task_keys=[row["task_key"]],
+        title=title, prompt=prompt, mode="launch", prompt_id=row["id"], task_keys=[row["task_key"]],
         confirm_timeout=args.confirm_timeout, focus=args.focus,
     ))
 
@@ -313,7 +352,8 @@ def cmd_start(args) -> int:
     title = args.title or (cached["title"] if cached else None)
     brief = Path(args.brief).expanduser().read_text(encoding="utf-8") if args.brief else (cached["brief"] if cached else None)
     prompt = start_kickoff(ref=ref, title=title, checkout=checkout, endpoint=args.endpoint,
-                           tracker_updates=args.tracker_updates, brief=brief)
+                           tracker_updates=args.tracker_updates, brief=brief,
+                           reply_language=_reply_language(args.reply_language)[0])
     label = _label(ref.key, title)
     herdr = Herdr()
     if args.dry_run:
@@ -342,7 +382,8 @@ def cmd_generate(args) -> int:
     else:
         resolved = {c for _, c, _ in tasks if c}
         cwd = resolved.pop() if len(resolved) == 1 and all(c for _, c, _ in tasks) else str(drafts_dir)
-    prompt = generate_kickoff(tasks=tasks, endpoint=args.endpoint, drafts_file=str(drafts_dir / drafts_filename()))
+    prompt = generate_kickoff(tasks=tasks, endpoint=args.endpoint, drafts_file=str(drafts_dir / drafts_filename()),
+                              reply_language=_reply_language(args.reply_language, config=config)[0])
     label = "draft · " + ", ".join(ref.short for ref in refs)
     herdr = Herdr()
     if args.dry_run:
@@ -361,8 +402,9 @@ def cmd_exec(args) -> int:
     row = store.get_prompt(args.id)
     if not row["checkout"]:
         raise CliError(f"prompt #{row['id']} has no recorded checkout; set one with set-checkout")
+    prompt = with_reply_line(row["body"], _reply_language(args.reply_language, row, config)[0])
     return exec_here(store=store, harness=harness, checkout=row["checkout"],
-                     title=_label(row["task_key"], row["title"]), prompt=row["body"], prompt_id=row["id"],
+                     title=_label(row["task_key"], row["title"]), prompt=prompt, prompt_id=row["id"],
                      task_keys=[row["task_key"]], dry_run=args.dry_run)
 
 
@@ -434,12 +476,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--db", help="SQLite database path (must be outside any Git work tree)")
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
+    def reply_opt(p):
+        p.add_argument("--reply-language", metavar="TAG",
+                       help="language the session uses with the person, as a tag such as pt-BR or en. "
+                            "Default: the saved prompt's, then [defaults] reply_language in config, "
+                            "else the language the person writes in. Never taken from the system locale.")
+
     def herdr_opts(p):
         p.add_argument("--harness", help="claude, opencode, grok or antigravity (default: [defaults] harness in config)")
         p.add_argument("--workspace", help="Herdr workspace id or unique label (never falls back to the active one)")
         p.add_argument("--focus", action="store_true", help="focus the new tab (default: do not steal focus)")
         p.add_argument("--confirm-timeout", type=float, default=20.0, help="seconds to wait for confirmed startup")
         p.add_argument("--dry-run", action="store_true", help="validate and print the plan and prompt; create nothing")
+        reply_opt(p)
 
     for name in ("import", "add"):
         p = sub.add_parser(name, help="save reviewed prompts from a file or stdin" + (" (alias of import)" if name == "add" else ""),
@@ -453,6 +502,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--title", help="with --task: prompt title")
         p.add_argument("--priority", help="with --task: priority (P0-P4, high, ...)")
         p.add_argument("--endpoint", help=f"with --task: delivery endpoint ({', '.join(ENDPOINTS)})")
+        p.add_argument("--reply-language", metavar="TAG",
+                       help="record this reply language (e.g. pt-BR) with prompts that do not set one; "
+                            "metadata only, not part of the prompt text or its deduplication")
         p.set_defaults(func=cmd_import)
 
     p = sub.add_parser("list", help="list saved prompts")
@@ -467,6 +519,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--command", action="store_true", help="print copyable launch/exec commands")
     p.add_argument("--harness")
     p.add_argument("--workspace")
+    reply_opt(p)
     p.set_defaults(func=cmd_show)
 
     p = sub.add_parser("archive", help="archive prompts (does not touch the tracker)")
@@ -480,6 +533,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("id", type=int)
     p.add_argument("path")
     p.set_defaults(func=cmd_set_checkout)
+
+    p = sub.add_parser("set-reply-language", help="record the reply language of a saved prompt (metadata only)")
+    p.add_argument("id", type=int)
+    p.add_argument("tag", help="language tag such as pt-BR, or 'none' to unset")
+    p.set_defaults(func=cmd_set_reply_language)
 
     p = sub.add_parser("next", help="ready work by priority, blockers, and ready tasks without prompts")
     p.set_defaults(func=cmd_next)
@@ -525,6 +583,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("id", type=int)
     p.add_argument("--harness")
     p.add_argument("--dry-run", action="store_true", help="print cwd and argv instead of running")
+    reply_opt(p)
     p.set_defaults(func=cmd_exec)
 
     p = sub.add_parser("history", help="launch history")

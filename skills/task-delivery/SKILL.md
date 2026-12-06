@@ -23,6 +23,16 @@ apply them instead of restating them:
 If one of them is not available, follow the target repository's instructions
 and the minimum rules below; say which skill was missing.
 
+## Language
+
+Talk to the person in the language they explicitly request; otherwise the
+language they are writing in; otherwise ask once. The system locale may be
+offered only as a suggestion when asking, never used as the answer.
+If the kickoff prompt has a line such as `Reply to the user in <language>.`,
+that is the person's explicit request. Delivery reports, status updates and
+questions follow that language. Commands, flags, output, paths, IDs, task
+references and acceptance-criteria text quoted from the source stay verbatim.
+
 ## Sequence
 
 1. **Reread the task source** before acting, even if a prompt summarized it.

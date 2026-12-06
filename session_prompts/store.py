@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS prompts (
     batch_id    INTEGER REFERENCES batches(id),
     created_at  REAL NOT NULL,
     archived_at REAL,
-    launched_at REAL                     -- last confirmed interactive launch
+    launched_at REAL,                    -- last confirmed interactive launch
+    reply_language TEXT                  -- language tag for talking to the user; metadata, not hashed
 );
 CREATE INDEX IF NOT EXISTS prompts_task ON prompts(task_key, status);
 
@@ -121,6 +122,9 @@ class Store:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.executescript(SCHEMA)
+        columns = {row[1] for row in self.conn.execute("PRAGMA table_info(prompts)")}
+        if "reply_language" not in columns:  # databases created by v0.1.0
+            self.conn.execute("ALTER TABLE prompts ADD COLUMN reply_language TEXT")
         self.conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', '1')")
         self.conn.commit()
         try:
@@ -202,23 +206,28 @@ class Store:
         priority: int | None,
         endpoint: str | None,
         batch_id: int | None,
+        reply_language: str | None = None,
     ) -> AddResult:
         digest = body_hash(body)
         same = self.conn.execute(
-            "SELECT id, status FROM prompts WHERE task_key = ? AND body_sha256 = ? ORDER BY id LIMIT 1",
+            "SELECT id, status, reply_language FROM prompts WHERE task_key = ? AND body_sha256 = ? ORDER BY id LIMIT 1",
             (ref.key, digest),
         ).fetchone()
         if same is not None:
             note = "identical prompt already stored" + (" (archived)" if same["status"] == "archived" else "")
+            if reply_language and reply_language != same["reply_language"]:
+                self.set_reply_language(int(same["id"]), reply_language)
+                note += f"; reply language set to {reply_language}"
             conflicts = [r["id"] for r in self.active_prompts_for(ref.key) if r["id"] != same["id"]]
             return AddResult("skipped", int(same["id"]), ref.key, conflicts if same["status"] == "active" else [], note)
         cur = self.conn.execute(
             """
             INSERT INTO prompts(task_key, task_path, title, body, body_sha256, checkout, priority, endpoint,
-                                status, batch_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+                                status, batch_id, created_at, reply_language)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
             """,
-            (ref.key, ref.path, title, body.strip() + "\n", digest, checkout, priority, endpoint, batch_id, time.time()),
+            (ref.key, ref.path, title, body.strip() + "\n", digest, checkout, priority, endpoint, batch_id, time.time(),
+             reply_language),
         )
         self.conn.commit()
         new_id = int(cur.lastrowid)
@@ -254,6 +263,11 @@ class Store:
         if status == "active":
             return [r["id"] for r in self.active_prompts_for(row["task_key"]) if r["id"] != prompt_id]
         return []
+
+    def set_reply_language(self, prompt_id: int, tag: str | None) -> None:
+        self.get_prompt(prompt_id)
+        self.conn.execute("UPDATE prompts SET reply_language = ? WHERE id = ?", (tag, prompt_id))
+        self.conn.commit()
 
     def mark_launched(self, prompt_id: int) -> None:
         self.conn.execute("UPDATE prompts SET launched_at = ? WHERE id = ?", (time.time(), prompt_id))

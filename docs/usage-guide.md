@@ -211,6 +211,32 @@ tracker status.
 
 Then run it without `--dry-run`.
 
+## 6b. Choose the language the session talks to you in
+
+Kickoff text is always English; each kickoff ends with one line such as
+`Reply to the user in Brazilian Portuguese (pt-BR).` Choose it per session, per
+saved prompt, or once in your config:
+
+```sh
+$SP start md:$DEMO/demo-repo-a/tasks/T-1.md --cwd $DEMO/demo-repo-a --harness claude --workspace <workspace> --reply-language pt-BR --dry-run | grep "Reply to the user"
+$SP set-reply-language 1 pt-BR
+$SP show 1 | grep "Reply in"
+```
+
+Expected:
+
+```
+Reply to the user in Brazilian Portuguese (pt-BR). Keep commands, flags, output, paths, IDs, task references and
+prompt #1 reply language: pt-BR
+  Reply in:  pt-BR (saved prompt)
+```
+
+Order used: `--reply-language`, then the saved prompt's language, then
+`reply_language` under `[defaults]` in `~/.config/session-prompts/config.toml`,
+otherwise `Reply to the user in the language they write in.` The system
+locale is never used. Changing the language does not create a new prompt:
+re-importing the same text with `--reply-language` only updates it.
+
 ## 7. Read the launch report
 
 ```
@@ -247,6 +273,7 @@ $SP show 1 --command --harness claude --workspace <workspace>
 Expected:
 
 ```
+# reply language: the language the person writes in (not set)
 session-prompts launch 1 --harness claude --workspace <workspace>
 # without Herdr, in the current terminal:
 session-prompts exec 1 --harness claude

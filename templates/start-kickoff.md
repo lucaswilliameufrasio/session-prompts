@@ -3,6 +3,9 @@
 This prompt is self-contained. You do not need any special skills or tools
 beyond normal repository access to follow it.
 
+$reply_line Keep commands, flags, output, paths, IDs, task references and
+acceptance-criteria text quoted from the source verbatim.
+
 - Task reference (canonical): `$task_key`
 - How to read the task: $read_hint
 - Checkout (work only here): `$checkout`

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -29,6 +30,8 @@ TRICKY = textwrap.dedent("""\
     Line three with trailing text * ? [glob]
     -- not an option
 """)
+# What a session receives for TRICKY when no reply language is set (the body itself is never changed).
+LAUNCHED = TRICKY + "\nReply to the user in the language they write in.\n"
 
 
 def md_task(task_id: str, title: str, status: str | None, priority: str | None = None,
@@ -220,7 +223,7 @@ class ToolkitTest(unittest.TestCase):
         self.assertIn("Startup:           confirmed", proc.stdout)
         argv = self.harness_runs()[0]["argv"]
         self.assertEqual(argv[1:3], [str(self.repo_a), "--prompt"])
-        self.assertEqual(argv[3], TRICKY)  # exact: spaces, quotes, $, backslash, newlines
+        self.assertEqual(argv[3], LAUNCHED)  # exact: spaces, quotes, $, backslash, newlines
         self.assertIn("launched=20", self.run_cli("list").stdout)
         self.assertIn("state=confirmed", self.run_cli("history").stdout)
 
@@ -234,7 +237,7 @@ class ToolkitTest(unittest.TestCase):
             argv = self.harness_runs()[-1]["argv"]
             argv = argv[argv.index(next(a for a in argv if os.path.basename(a) == expected_prefix[0])):]
             self.assertEqual([os.path.basename(argv[0]), *argv[1:-1]], expected_prefix)
-            self.assertEqual(argv[-1], TRICKY)
+            self.assertEqual(argv[-1], LAUNCHED)
             for p in self.harness_log.glob("*.json"):
                 p.rename(p.with_suffix(".done"))
 
@@ -318,12 +321,76 @@ class ToolkitTest(unittest.TestCase):
         a, _ = self.two_t1_tasks()
         self.run_cli("import", str(self.batch((f"md:{a}", self.repo_a, TRICKY.rstrip("\n")))))
         dry = json.loads(self.run_cli("exec", "1", "--harness", "claude", "--dry-run").stdout)
-        self.assertEqual(dry["argv"][-1], TRICKY)
+        self.assertEqual(dry["argv"][-1], LAUNCHED)
         self.run_cli("exec", "1", "--harness", "claude", env={"FAKE_HARNESS_EXIT": "0"})
         run = self.harness_runs()[0]
-        self.assertEqual(run["argv"][-1], TRICKY)
+        self.assertEqual(run["argv"][-1], LAUNCHED)
         self.assertEqual(run["cwd"], str(self.repo_a))
         self.assertEqual(self.herdr_calls(), [])
+
+    # --- reply language -------------------------------------------------------------
+
+    def test_reply_language_resolution_in_kickoffs(self):
+        a, _ = self.two_t1_tasks()
+        start = ["start", f"md:{a}", "--cwd", str(self.repo_a), "--harness", "claude", "--workspace", "beta", "--dry-run"]
+        out = self.run_cli(*start, "--reply-language", "pt-BR").stdout
+        self.assertIn("Reply to the user in Brazilian Portuguese (pt-BR).", out)
+        self.assertIn("# Delivery session", out)  # kickoff text stays English
+        # Neither option nor config: the person's language; a foreign locale is ignored.
+        out = self.run_cli(*start, env={"LANG": "ja_JP.UTF-8", "LC_ALL": "ja_JP.UTF-8"}).stdout
+        self.assertIn("Reply to the user in the language they write in.", out)
+        self.assertNotIn("Japanese", out)
+        cfg = self.tmp / "config" / "session-prompts"
+        cfg.mkdir(parents=True)
+        (cfg / "config.toml").write_text('[defaults]\nreply_language = "es"\n')
+        self.assertIn("Reply to the user in Spanish (es).", self.run_cli(*start).stdout)
+        self.assertIn("Reply to the user in English (en).", self.run_cli(*start, "--reply-language", "en").stdout)
+        gen = self.run_cli("generate", f"md:{a}", "--harness", "claude", "--workspace", "beta", "--dry-run").stdout
+        self.assertIn("Reply to the user in Spanish (es).", gen)
+        self.assertIn('reply-language="es"', gen)
+        proc = self.run_cli(*start, "--reply-language", "not a tag!", ok=False)
+        self.assertIn("invalid reply language", proc.stderr)
+
+    def test_saved_prompt_reply_language_is_metadata(self):
+        a, _ = self.two_t1_tasks()
+        path = self.batch((f"md:{a}", self.repo_a, "Body text"))
+        self.run_cli("import", str(path))
+        out = self.run_cli("import", str(path), "--reply-language", "pt-BR").stdout
+        self.assertIn("nothing new: 0 added, 1 skipped", out)
+        self.assertIn("reply language set to pt-BR", out)
+        rows = json.loads(self.run_cli("list", "--json").stdout)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["reply_language"], "pt-BR")
+        self.assertIn("Reply in:  pt-BR (saved prompt)", self.run_cli("show", "1").stdout)
+        self.assertEqual(self.run_cli("show", "1", "--body").stdout, "Body text\n")  # body unchanged
+        cmd = self.run_cli("show", "1", "--command", "--harness", "grok", "--workspace", "beta").stdout
+        self.assertIn("# reply language: pt-BR (saved prompt)", cmd)
+        dry = json.loads(self.run_cli("exec", "1", "--harness", "claude", "--dry-run").stdout)
+        self.assertEqual(dry["argv"][-1], "Body text\n\nReply to the user in Brazilian Portuguese (pt-BR).\n")
+        dry = json.loads(self.run_cli("exec", "1", "--harness", "claude", "--dry-run", "--reply-language", "en").stdout)
+        self.assertTrue(dry["argv"][-1].endswith("Reply to the user in English (en).\n"))
+        self.assertNotIn("Portuguese", dry["argv"][-1])
+        self.run_cli("set-reply-language", "1", "none")
+        dry = json.loads(self.run_cli("exec", "1", "--harness", "claude", "--dry-run").stdout)
+        self.assertTrue(dry["argv"][-1].endswith("Reply to the user in the language they write in.\n"))
+        self.assertEqual(len(json.loads(self.run_cli("list", "--all", "--json").stdout)), 1)
+        # A drafted prompt that already ends with a reply line gets it replaced, not duplicated.
+        self.run_cli("add", "-", "--task", "gh:owner-a/app#5", "--checkout", str(self.repo_a),
+                     input_text="Do it.\n\nReply to the user in Spanish (es).\n")
+        last = json.loads(self.run_cli("list", "--json").stdout)[-1]["id"]
+        argv = json.loads(self.run_cli("exec", str(last), "--harness", "claude", "--dry-run",
+                                       "--reply-language", "pt-BR").stdout)["argv"][-1]
+        self.assertEqual(argv, "Do it.\n\nReply to the user in Brazilian Portuguese (pt-BR).\n")
+        launch = self.run_cli("launch", "1", "--harness", "opencode", "--workspace", "beta", "--reply-language", "fr")
+        self.assertIn("confirmed", launch.stdout)
+        self.assertTrue(self.harness_runs()[-1]["argv"][-1].endswith("Reply to the user in French (fr).\n"))
+
+    def test_no_code_path_reads_the_system_locale(self):
+        pattern = re.compile(r"\blocale\b|getlocale|setlocale|['\"](LANG|LANGUAGE|LC_ALL|LC_MESSAGES)['\"]")
+        for path in (TOOLKIT / "session_prompts").glob("*.py"):
+            for number, line in enumerate(path.read_text().splitlines(), start=1):
+                if pattern.search(line) and "never" not in line.lower() and "not" not in line.lower():
+                    self.fail(f"{path.name}:{number} reads the locale: {line.strip()}")
 
     # --- readiness, sources, acceptance -------------------------------------------
 

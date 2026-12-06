@@ -35,6 +35,7 @@ class PromptEntry:
     title: str | None = None
     priority: str | None = None
     endpoint: str | None = None
+    reply_language: str | None = None  # metadata; not part of the prompt text or its dedup hash
 
 
 @dataclass
@@ -49,7 +50,7 @@ _PROMPT = re.compile(
 )
 _ATTR = re.compile(r'(?P<key>[a-z_-]+)\s*=\s*(?:"(?P<dq>[^"]*)"|\'(?P<sq>[^\']*)\')')
 
-ALLOWED_ATTRS = {"task", "checkout", "title", "priority", "endpoint"}
+ALLOWED_ATTRS = {"task", "checkout", "title", "priority", "endpoint", "reply_language"}
 
 
 def _attrs(text: str) -> dict[str, str]:
@@ -85,7 +86,8 @@ def parse_json_batch(text: str) -> Batch:
     for index, item in enumerate(data.get("prompts", []), start=1):
         if "task" not in item or not str(item.get("body", "")).strip():
             raise ImportFormatError(f"prompt #{index} needs 'task' and a non-empty 'body'")
-        prompts.append(PromptEntry(**{k: item.get(k) for k in ("task", "body", "checkout", "title", "priority", "endpoint")}))
+        prompts.append(PromptEntry(**{k: item.get(k) for k in ("task", "body", "checkout", "title", "priority",
+                                                             "endpoint", "reply_language")}))
     return Batch(note=data.get("note"), prompts=prompts)
 
 

@@ -69,13 +69,26 @@ Use the manual bootstrap prompt in the toolkit
 tab creation with an explicit workspace and checkout, and starting the harness
 in the returned pane.
 
+## Language
+
+Talk to the person in the language they explicitly request; otherwise the
+language they are writing in; otherwise ask once. The system locale may be
+offered only as a suggestion when asking, never used as the answer.
+Stored artifacts (saved prompts, skills, templates, docs) stay in English.
+
+Every kickoff the CLI sends carries one line telling the receiving session
+which language to use with the person. Resolution order: `--reply-language
+<tag>`; the language saved with the prompt (`import --reply-language`, the
+`reply-language` batch attribute, or `set-reply-language <id> <tag>`);
+`[defaults] reply_language` in the local config; otherwise "reply in the
+language the person writes in". Pass `--reply-language` with the person's
+language when you know it. The reply language is metadata: changing it never
+creates a different prompt.
+
 ## Teaching or explaining the workflow
 
 When someone asks to learn the workflow or to be taught, use the toolkit's
 `docs/usage-guide.md` (operator steps) or `docs/teaching-guide.md` (for a
-teacher). Deliver the guide in the person's language, chosen in this order:
-the language they explicitly request; otherwise the language they are writing
-in; otherwise ask once (you may offer the system locale only as a suggestion,
-never use it as the answer). Translate explanations only: keep commands, flags,
-expected output, paths and IDs verbatim. Do not save translated copies in the
-repository.
+teacher), delivered in the person's language by the rule above. Translate
+explanations only: keep commands, flags, expected output, paths and IDs
+verbatim. Do not save translated copies in the repository.

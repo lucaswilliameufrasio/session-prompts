@@ -67,6 +67,7 @@ adapters.
 | `list`, `show <id>`, `show <id> --command` | Browse; print a copyable launch/exec command |
 | `archive <id>...`, `unarchive <id>...` | Retire/restore prompts; never touches the tracker |
 | `set-checkout <id> <path>` | Record the checkout of a saved prompt |
+| `set-reply-language <id> <tag\|none>` | Record the language a session uses with the person (metadata, not deduplicated text) |
 | `sync <ref\|dir\|gh:owner/repo>...` | Read task status from sources into a local cache |
 | `record <ref> --status ... --brief <file>` | Manual path for trackers without an integration |
 | `next` | Ready work by priority, blockers, ready tasks without prompts, data age; unknown status is never ready |
@@ -78,6 +79,13 @@ adapters.
 
 `generate`, `launch` and `start` accept `--dry-run` (validate and print the plan
 and prompt, create nothing), `--focus` and `--confirm-timeout`.
+
+**Reply language.** Kickoff text stays in English; every kickoff adds one line
+such as `Reply to the user in Brazilian Portuguese (pt-BR).` The language comes
+from `--reply-language <tag>` (on `start`, `launch`, `exec`, `generate`,
+`show --command`), else the saved prompt's metadata, else
+`[defaults] reply_language` in the local config, else "the language the person
+writes in". The system locale is never used.
 
 ### Examples
 

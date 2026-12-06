@@ -3,6 +3,8 @@
 [defaults]
 # harness = "claude"        # claude | opencode | grok | antigravity; used when --harness is omitted
 # workspace = "tasks"       # used when --workspace is omitted (still resolved exactly)
+# reply_language = "pt-BR"  # language sessions use with you; unset = the language you write in.
+#                           # Set it explicitly: it is never read from the system locale.
 
 # Map a source project to a local checkout: "<instance>/<project>" = "<path>".
 [checkouts]

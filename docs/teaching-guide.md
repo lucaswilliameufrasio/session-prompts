@@ -47,6 +47,13 @@ costly mistake.
    default. A criterion is met only by its own evidence at a named revision.
    *Why:* "tests pass" is the most common false claim of done.
 
+6. **Reply language.** Saved prompts and kickoffs stay in English; one line
+   tells the new session which language to use with the person
+   (`--reply-language`, the prompt's saved language, the config default, else
+   the language the person writes in). *Why:* learners otherwise translate the
+   prompt itself, creating duplicates, or expect the CLI to guess from the
+   system locale, which it never does.
+
 Ask the learner to restate each concept in one sentence before moving on.
 
 ## Live demo (about 10 minutes)
@@ -107,7 +114,7 @@ The learner must show or explain, before continuing:
 | Exercise 2 | Which parts of the prompt come from the source and which are operating context |
 | Exercise 3 | Why both prompts were kept, and that archiving does not touch the tracker |
 | Exercise 4 | The workspace id in the report, and the three lines: tab created, command submitted, startup |
-| Exercise 5 | The endpoint chosen and what the agent must not do beyond it |
+| Exercise 5 | The endpoint chosen and what the agent must not do beyond it; the reply-language line in the kickoff and where it came from |
 | Any time | What they would do if startup were `uncertain` (inspect the existing tab; never open another) |
 
 ## Common mistakes and corrections
@@ -122,6 +129,8 @@ The learner must show or explain, before continuing:
 | Treating `next` as live | Look at the data age; `sync` again |
 | Reporting "tests pass" as done | Map each criterion to its own evidence at a SHA; try `verify-report` |
 | Choosing `pr` or `merge` "to save time" | Default to `local`; go further only when publication was requested |
+| Translating a saved prompt to get replies in another language | Keep the prompt in English; use `--reply-language` or `set-reply-language` |
+| Expecting the system locale to pick the reply language | Set `reply_language` in the config or pass `--reply-language` |
 
 ## Final check
 
@@ -131,7 +140,7 @@ throwaway workspace. The teacher only observes: no hints, no typing.
 1. Prepare for later: sync a synthetic task, draft and review a prompt, import
    it, check `next`, launch it in a non-focused workspace by id.
 2. Start now: start a session for a second synthetic task with an explicit
-   checkout and endpoint.
+   checkout, endpoint and reply language.
 3. Report: for each launch, the workspace, tab, pane, checkout, harness and
    startup state; and what they would do if startup were uncertain.
 

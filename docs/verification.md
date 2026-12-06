@@ -84,3 +84,20 @@ therefore also requires the exact-prompt argv match.
   a temporary HOME: it downloaded, verified the checksum, installed v0.1.0 and
   linked the skills.
 - Not verified: macOS.
+
+## Harnesses, macOS CI and reply language (after v0.1.0)
+
+- Grok (`grok <prompt>`) and Antigravity (`agy --prompt-interactive <prompt>`)
+  are covered by the simulated suite (exact argv, confirmed startup through
+  Herdr agent names `grok` and `agy`, which real Herdr reports for those
+  agents). No real Grok or Antigravity session was opened.
+- `.github/workflows/ci.yml` runs `scripts/check.sh` on Ubuntu and macOS with
+  Python 3.11 and the latest 3.x. The fake Herdr falls back from `/proc` to the
+  argv recorded by the fake harness on macOS. `actionlint` passed locally.
+  Action refs were resolved with `git ls-remote` on 2026-12-06 (the GitHub API
+  was rate-limited, so release notes and advisories were not read).
+- Reply language: tests cover `--reply-language`, the config default, the
+  fallback line when neither is set (with a foreign `LANG`/`LC_ALL` that must be
+  ignored), a saved prompt whose reply language changes without a duplicate,
+  replacement of a drafted reply line, and a source scan proving no code reads
+  the locale.
