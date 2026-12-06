@@ -10,7 +10,7 @@ task yourself. Values:
 
 - TASK: `<canonical task reference, e.g. github:github.com/owner/repo#12>`
 - CHECKOUT: `<absolute path of the checkout to work in>`
-- HARNESS: `<claude | opencode>`
+- HARNESS: `<claude | opencode | grok | agy>`
 - WORKSPACE: `<Herdr workspace id or exact label>`
 - ENDPOINT: `<local | commit | pr | merge | release | deploy>` (default `local`)
 
@@ -67,6 +67,10 @@ automatically.
    herdr pane run <pane_id> 'claude "$(cat /tmp/kickoff.XXXXXX)"'
    # OpenCode
    herdr pane run <pane_id> 'opencode "<CHECKOUT>" --prompt "$(cat /tmp/kickoff.XXXXXX)"'
+   # Grok
+   herdr pane run <pane_id> 'grok "$(cat /tmp/kickoff.XXXXXX)"'
+   # Antigravity
+   herdr pane run <pane_id> 'agy --prompt-interactive "$(cat /tmp/kickoff.XXXXXX)"'
    ```
 
    `"$(cat file)"` keeps the prompt as one argument with its newlines and

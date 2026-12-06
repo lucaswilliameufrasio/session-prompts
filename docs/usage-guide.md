@@ -35,7 +35,7 @@ herdr:    tasks (w1), review (w2), ...
 Check before moving on:
 
 - `python` is 3.11 or newer.
-- `herdr` and at least one of `claude` / `opencode` show a path, not `not found`.
+- `herdr` and at least one harness (`claude`, `opencode`, `grok` or `agy`) show a path, not `not found`.
 - The last `herdr:` line lists your workspaces. If it says `not reachable`,
   start Herdr first.
 - `gh` is only needed for GitHub Issues.
@@ -300,8 +300,8 @@ session-prompts: error: harness 'claude' not found: 'claude' is not an executabl
 ```
 
 Nothing was created. Install the harness or put it on `PATH`, or set an
-absolute path in `[harness]` of the config (`examples/config.toml`). Only
-`claude` and `opencode` are supported.
+absolute path in `[harness]` of the config (`examples/config.toml`). Supported:
+`claude`, `opencode`, `grok` and `antigravity` (alias `agy`).
 
 ### Tab created but the harness did not start
 

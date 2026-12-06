@@ -56,7 +56,7 @@ therefore also requires the exact-prompt argv match.
 
 ## Not verified
 
-- A real Claude Code or OpenCode session started through `launch`, `start` or
+- A real Claude Code, OpenCode, Grok or Antigravity session started through `launch`, `start` or
   `generate` (not opened, by request). Their entry points come from their
   `--help`: `claude [--name] <prompt>`, `opencode <dir> --prompt <prompt>`.
 - GitHub Issues against the real API (only the fake `gh`).

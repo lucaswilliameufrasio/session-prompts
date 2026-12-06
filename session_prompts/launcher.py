@@ -131,7 +131,7 @@ def _read_status(path: Path) -> dict:
 
 def _harness_argv(argvs: list[list[str]], harness: Harness) -> list[str] | None:
     """Return the foreground argv that belongs to the harness, if any."""
-    names = {Path(harness.binary).name, harness.name}
+    names = {Path(harness.binary).name, harness.name, harness.agent_name}
     for argv in argvs:
         for part in argv[:3]:
             if Path(part).name in names:
@@ -182,7 +182,7 @@ def confirm_startup(herdr: Herdr, pane_id: str, status_file: Path, harness: Harn
                 return "failed", f"{harness.name} is running but its argv does not contain the exact prompt"
             agent = str(pane.get("agent") or "")
             agent_status = str(pane.get("agent_status") or "unknown")
-            if agent == harness.name and agent_status != "unknown":
+            if agent == harness.agent_name and agent_status != "unknown":
                 return "confirmed", f"{harness.name} foreground with exact prompt argv; agent_status={agent_status}"
             last = f"{harness.name} is foreground with exact prompt argv, but Herdr agent detection is {agent or 'none'}/{agent_status}"
         elif seen_harness and status.get("state") == "exec":

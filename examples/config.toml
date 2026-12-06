@@ -1,7 +1,7 @@
 # Copy to ~/.config/session-prompts/config.toml (or set SESSION_PROMPTS_CONFIG).
 
 [defaults]
-# harness = "claude"        # used when --harness is omitted
+# harness = "claude"        # claude | opencode | grok | antigravity; used when --harness is omitted
 # workspace = "tasks"       # used when --workspace is omitted (still resolved exactly)
 
 # Map a source project to a local checkout: "<instance>/<project>" = "<path>".
@@ -19,3 +19,5 @@
 [harness]
 # claude = "claude"
 # opencode = "opencode"
+# grok = "grok"
+# antigravity = "agy"

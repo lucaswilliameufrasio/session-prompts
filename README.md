@@ -16,7 +16,7 @@ Guides:
 
 - [Usage guide](docs/usage-guide.md) - step by step for the person operating the workflow.
 - [Teaching guide](docs/teaching-guide.md) - for someone teaching the workflow to another person.
-- [Making the skills available](docs/skills.md) - OpenCode and Claude Code, per project or personal.
+- [Making the skills available](docs/skills.md) - Claude Code, OpenCode, Grok and Antigravity, per project or personal.
 - [Task sources](docs/task-sources.md) - GitHub, Markdown, other trackers and the manual path.
 - [Installing and releasing](docs/releasing.md) - installer, versions, release flow.
 
@@ -113,8 +113,14 @@ session-prompts start gh:owner/repo#12 --cwd ~/code/repo --harness opencode --wo
    Otherwise the result is *uncertain* or *failed*, the existing tab and pane
    are reported, and no other tab is opened.
 
-Harness entry points: `claude [--name <title>] <prompt>` and
-`opencode <checkout> --prompt <prompt>`.
+Harnesses (`--harness`) and their documented interactive entry points:
+
+| `--harness` | Command | Herdr agent |
+| --- | --- | --- |
+| `claude` | `claude [--name <title>] <prompt>` | `claude` |
+| `opencode` | `opencode <checkout> --prompt <prompt>` | `opencode` |
+| `grok` | `grok <prompt>` | `grok` |
+| `antigravity` (alias `agy`) | `agy --prompt-interactive <prompt>` | `agy` |
 
 Exit codes: `0` ok/confirmed, `2` validation error (nothing created),
 `3` `verify-report --strict` not accepted, `4` startup uncertain, `5` failed

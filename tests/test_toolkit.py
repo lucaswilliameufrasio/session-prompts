@@ -54,7 +54,7 @@ class ToolkitTest(unittest.TestCase):
         self.bin.mkdir()
         self.harness_log = self.tmp / "harness-log"
         self.harness_log.mkdir()
-        for name in ("claude", "opencode"):
+        for name in ("claude", "opencode", "grok", "agy"):
             shutil.copy(FAKES / "fake_harness.py", self.bin / name)
             (self.bin / name).chmod(0o755)
         self.repo_a = self._repo("repo-a")
@@ -223,6 +223,20 @@ class ToolkitTest(unittest.TestCase):
         self.assertEqual(argv[3], TRICKY)  # exact: spaces, quotes, $, backslash, newlines
         self.assertIn("launched=20", self.run_cli("list").stdout)
         self.assertIn("state=confirmed", self.run_cli("history").stdout)
+
+    def test_grok_and_antigravity_harnesses(self):
+        a, _ = self.two_t1_tasks()
+        self.run_cli("import", str(self.batch((f"md:{a}", self.repo_a, TRICKY.rstrip("\n")))))
+        for harness, expected_prefix in (("grok", ["grok"]), ("antigravity", ["agy", "--prompt-interactive"]),
+                                          ("agy", ["agy", "--prompt-interactive"])):
+            proc = self.run_cli("launch", "1", "--harness", harness, "--workspace", "beta")
+            self.assertIn("Startup:           confirmed", proc.stdout, proc.stdout)
+            argv = self.harness_runs()[-1]["argv"]
+            argv = argv[argv.index(next(a for a in argv if os.path.basename(a) == expected_prefix[0])):]
+            self.assertEqual([os.path.basename(argv[0]), *argv[1:-1]], expected_prefix)
+            self.assertEqual(argv[-1], TRICKY)
+            for p in self.harness_log.glob("*.json"):
+                p.rename(p.with_suffix(".done"))
 
     def test_ambiguous_and_missing_workspace_create_no_tab(self):
         a, _ = self.two_t1_tasks()

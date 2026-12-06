@@ -148,10 +148,10 @@ def cmd_list(args) -> int:
 def _launch_command(row, harness: str | None, workspace: str | None) -> str:
     entry = shlex.quote(str(ENTRYPOINT))
     return (
-        f"session-prompts launch {row['id']} --harness {harness or '<claude|opencode>'} "
+        f"session-prompts launch {row['id']} --harness {harness or '<claude|opencode|grok|antigravity>'} "
         f"--workspace {shlex.quote(workspace) if workspace else '<workspace-id-or-label>'}\n"
         f"# without Herdr, in the current terminal:\n"
-        f"session-prompts exec {row['id']} --harness {harness or '<claude|opencode>'}\n"
+        f"session-prompts exec {row['id']} --harness {harness or '<claude|opencode|grok|antigravity>'}\n"
         f"# if session-prompts is not on PATH: {entry} launch {row['id']} ..."
     )
 
@@ -398,7 +398,7 @@ def cmd_paths(args) -> int:
 def cmd_doctor(args) -> int:
     ok = True
     print(f"python:   {sys.version.split()[0]} ({sys.executable})")
-    for name in ("herdr", "claude", "opencode", "gh"):
+    for name in ("herdr", "claude", "opencode", "grok", "agy", "gh"):
         found = shutil.which(name)
         print(f"{name + ':':<9} {found or 'not found'}")
     try:
@@ -435,7 +435,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     def herdr_opts(p):
-        p.add_argument("--harness", help="claude or opencode (default: [defaults] harness in config)")
+        p.add_argument("--harness", help="claude, opencode, grok or antigravity (default: [defaults] harness in config)")
         p.add_argument("--workspace", help="Herdr workspace id or unique label (never falls back to the active one)")
         p.add_argument("--focus", action="store_true", help="focus the new tab (default: do not steal focus)")
         p.add_argument("--confirm-timeout", type=float, default=20.0, help="seconds to wait for confirmed startup")

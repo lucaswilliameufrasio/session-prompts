@@ -2,7 +2,7 @@
 name: session-prompts
 description: >-
   Save reviewed task prompts, browse and prioritize them, and open fresh
-  interactive agent sessions (Claude Code or OpenCode) in a chosen Herdr
+  interactive agent sessions (Claude Code, OpenCode, Grok or Antigravity) in a chosen Herdr
   workspace with the session-prompts CLI. Use when asked to save, list, pick
   next, launch or start a task session, or to learn the workflow. Saving and
   launching are separate actions.
@@ -37,7 +37,7 @@ plan and prompt without creating anything.
 
 ## Inputs are runtime values
 
-- Harness: `claude` or `opencode`. Workspace: Herdr workspace id or unique
+- Harness: `claude`, `opencode`, `grok` or `antigravity` (alias `agy`). Workspace: Herdr workspace id or unique
   label; never fall back to the active workspace. If missing, ask once.
 - Checkout: `start` requires `--cwd`; `launch`/`exec` use the checkout recorded
   with the prompt (`set-checkout <id> <path>` if unresolved). Never guess one and
