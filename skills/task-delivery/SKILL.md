@@ -1,11 +1,9 @@
 ---
 name: task-delivery
 description: >-
-  Orchestrate one task from its specification to evidence: reread the source,
-  follow the target repository's workflow, implement, verify every acceptance
-  criterion, and stop at the authorized delivery endpoint (local validation,
-  commit, PR, merge, release or deploy) or report what blocks it. Use when a
-  session is asked to deliver, implement or finish a tracked task.
+  Deliver one tracked task from spec to evidence: follow the repository's
+  workflow, verify each acceptance criterion and stop at the authorized
+  endpoint. Use when asked to deliver, implement or finish a task.
 ---
 
 # Task delivery
