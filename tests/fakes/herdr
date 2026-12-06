@@ -1,145 +1,178 @@
-#!/usr/bin/env python3
-"""Fake Herdr CLI for simulated launcher tests (NOT real Herdr).
+#!/usr/bin/env node
+// Fake Herdr CLI for simulated launcher tests (NOT real Herdr).
+//
+// State lives in $FAKE_HERDR_STATE (JSON). `pane run` really spawns the command
+// with `sh -c "exec <command>"` in the tab cwd, so the runner and harness run as
+// real processes; `pane process-info --pane` reports their /proc cmdline.
+// Behaviour knobs in state: fail_tab_create, fail_run, wrong_workspace, wrong_cwd.
+// FAKE_HERDR_NO_PROC=1 exercises the macOS path (no /proc).
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
-State lives in $FAKE_HERDR_STATE (JSON). `pane run` really spawns the command
-with `sh -c "exec <command>"` in the tab cwd, so the runner and harness run as
-real processes; `pane process-info --pane` reports their /proc cmdline.
-Behaviour knobs in state: fail_tab_create, fail_run, wrong_workspace, wrong_cwd.
-"""
-import json
-import os
-import subprocess
-import sys
+const STATE = process.env.FAKE_HERDR_STATE;
 
-STATE = os.environ["FAKE_HERDR_STATE"]
+function load() {
+  return JSON.parse(fs.readFileSync(STATE, "utf8"));
+}
 
+function save(state) {
+  fs.writeFileSync(STATE, JSON.stringify(state));
+}
 
-def load():
-    with open(STATE) as f:
-        return json.load(f)
+function out(kind, result) {
+  process.stdout.write(JSON.stringify({ id: `cli:${kind}`, result }) + "\n");
+}
 
+function fail(msg) {
+  process.stderr.write(msg + "\n");
+  process.exit(1);
+}
 
-def save(state):
-    with open(STATE, "w") as f:
-        json.dump(state, f)
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
+// Foreground argv of pid: /proc on Linux; elsewhere (macOS) the argv the fake
+// harness recorded for its pid (exec keeps the pid), else `ps` for the runner phase.
+function cmdline(pid) {
+  if (fs.existsSync("/proc") && fs.existsSync("/proc/self") && !process.env.FAKE_HERDR_NO_PROC) {
+    let raw;
+    try {
+      raw = fs.readFileSync(`/proc/${pid}/cmdline`);
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+      if (stat.split(") ")[1].startsWith("Z")) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+    if (raw.length === 0) {
+      return null;
+    }
+    let text = raw.toString("utf8");
+    while (text.endsWith("\0")) {
+      text = text.slice(0, -1);
+    }
+    return text.split("\0");
+  }
+  if (!alive(pid)) {
+    return null;
+  }
+  const log = process.env.FAKE_HARNESS_LOG;
+  if (log && fs.existsSync(path.join(log, `${pid}.json`))) {
+    return JSON.parse(fs.readFileSync(path.join(log, `${pid}.json`), "utf8")).argv;
+  }
+  // Before the harness records its argv only the process name is known; never return a
+  // whitespace-split command line, which would look like a harness with a mangled prompt.
+  const ps = spawnSync("ps", ["-o", "comm=", "-p", String(pid)], { encoding: "utf8" });
+  const name = (ps.stdout || "").trim();
+  return name ? [path.basename(name)] : null;
+}
 
-def out(kind, result):
-    print(json.dumps({"id": f"cli:{kind}", "result": result}))
+function paneView(state, paneId) {
+  const pane = state.panes?.[paneId];
+  if (!pane) {
+    fail(`pane not found: ${paneId}`);
+  }
+  const argv = pane.pid ? cmdline(pane.pid) : null;
+  let agent = null;
+  let status = "unknown";
+  if (argv) {
+    for (const part of argv.slice(0, 3)) {
+      const name = path.basename(part);
+      if (["claude", "opencode", "grok", "agy"].includes(name)) {
+        agent = name;
+        status = "idle";
+      }
+    }
+  }
+  return { pane, argv, agent, status };
+}
 
+function main(args) {
+  const state = load();
+  (state.calls ??= []).push(args);
+  save(state);
+  const head = args.slice(0, 2).join(" ");
+  if (head === "workspace list") {
+    out("workspace:list", { type: "workspace_list", workspaces: state.workspaces });
+  } else if (head === "tab create") {
+    if (state.fail_tab_create) {
+      fail("simulated tab creation failure");
+    }
+    const opts = {};
+    for (let i = 2; i + 1 < args.length; i += 2) {
+      opts[args[i]] = args[i + 1];
+    }
+    const ws = opts["--workspace"];
+    if (!state.workspaces.some((w) => w.workspace_id === ws)) {
+      fail(`workspace not found: ${ws}`);
+    }
+    const n = (state.counter ?? 0) + 1;
+    state.counter = n;
+    const tabId = `${ws}:t${n}`;
+    const paneId = `${ws}:p${n}`;
+    const realWs = state.wrong_workspace ? "wX" : ws;
+    const cwd = state.wrong_cwd ? "/" : opts["--cwd"];
+    (state.tabs ??= {})[tabId] = { tab_id: tabId, workspace_id: realWs, label: opts["--label"] ?? null };
+    (state.panes ??= {})[paneId] = { pane_id: paneId, tab_id: tabId, workspace_id: realWs, cwd, pid: null };
+    save(state);
+    out("tab:create", {
+      tab: { tab_id: tabId, workspace_id: realWs, label: opts["--label"] ?? null },
+      root_pane: { pane_id: paneId, tab_id: tabId, workspace_id: realWs, cwd, agent_status: "unknown" },
+    });
+  } else if (head === "tab get") {
+    const tab = state.tabs?.[args[2]];
+    if (!tab) {
+      fail(`tab not found: ${args[2]}`);
+    }
+    out("tab:get", { tab, type: "tab_info" });
+  } else if (head === "tab close") {
+    delete state.tabs?.[args[2]];
+    save(state);
+    out("tab:close", {});
+  } else if (head === "pane run") {
+    if (state.fail_run) {
+      fail("simulated command submission failure");
+    }
+    const pane = state.panes?.[args[2]];
+    if (!pane) {
+      fail("pane not found");
+    }
+    const command = args.slice(3).join(" ");
+    const child = spawn("sh", ["-c", "exec " + command], { cwd: pane.cwd, detached: true, stdio: "ignore" });
+    child.unref();
+    pane.pid = child.pid;
+    pane.command = command;
+    (state.pids ??= []).push(child.pid);
+    save(state);
+    out("pane:run", {});
+  } else if (head === "pane get") {
+    const { pane, agent, status } = paneView(state, args[2]);
+    const view = {};
+    for (const [k, v] of Object.entries(pane)) {
+      if (k !== "pid" && k !== "command") {
+        view[k] = v;
+      }
+    }
+    view.agent = agent;
+    view.agent_status = status;
+    out("pane:get", { pane: view, type: "pane_info" });
+  } else if (head === "pane process-info") {
+    if (args.length < 4 || args[2] !== "--pane") {
+      fail("unknown option: " + args.slice(2).join(" "));
+    }
+    const { argv } = paneView(state, args[3]);
+    out("pane:process_info", { process_info: { foreground_processes: argv ? [{ argv }] : [] } });
+  } else {
+    fail("fake herdr: unsupported command " + args.join(" "));
+  }
+}
 
-def fail(msg):
-    print(msg, file=sys.stderr)
-    sys.exit(1)
-
-
-def _alive(pid):
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    return True
-
-
-def cmdline(pid):
-    """Foreground argv of pid: /proc on Linux; elsewhere (macOS) the argv the fake
-    harness recorded for its pid (exec keeps the pid), else `ps` for the runner phase."""
-    if os.path.isdir("/proc") and not os.environ.get("FAKE_HERDR_NO_PROC"):  # set to exercise the macOS path
-        try:
-            with open(f"/proc/{pid}/cmdline", "rb") as f:
-                raw = f.read()
-            with open(f"/proc/{pid}/stat") as f:
-                if f.read().split(") ")[1].startswith("Z"):
-                    return None
-        except OSError:
-            return None
-        if not raw:
-            return None
-        return [p.decode() for p in raw.rstrip(b"\0").split(b"\0")]
-    if not _alive(pid):
-        return None
-    log = os.environ.get("FAKE_HARNESS_LOG")
-    if log and os.path.exists(os.path.join(log, f"{pid}.json")):
-        with open(os.path.join(log, f"{pid}.json")) as f:
-            return json.load(f)["argv"]
-    # Before the harness records its argv only the process name is known; never return a
-    # whitespace-split command line, which would look like a harness with a mangled prompt.
-    out = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
-    return [os.path.basename(out)] if out else None
-
-
-def pane_view(state, pane_id):
-    pane = state["panes"].get(pane_id)
-    if pane is None:
-        fail(f"pane not found: {pane_id}")
-    argv = cmdline(pane["pid"]) if pane.get("pid") else None
-    agent, status = None, "unknown"
-    if argv:
-        for part in argv[:3]:
-            name = os.path.basename(part)
-            if name in ("claude", "opencode", "grok", "agy"):
-                agent, status = name, "idle"
-    return pane, argv, agent, status
-
-
-def main(args):
-    state = load()
-    state.setdefault("calls", []).append(args)
-    save(state)
-    if args[:2] == ["workspace", "list"]:
-        out("workspace:list", {"type": "workspace_list", "workspaces": state["workspaces"]})
-    elif args[:2] == ["tab", "create"]:
-        if state.get("fail_tab_create"):
-            fail("simulated tab creation failure")
-        opts = dict(zip(args[2::2], args[3::2]))
-        ws = opts["--workspace"]
-        if ws not in {w["workspace_id"] for w in state["workspaces"]}:
-            fail(f"workspace not found: {ws}")
-        n = state.setdefault("counter", 0) + 1
-        state["counter"] = n
-        tab_id, pane_id = f"{ws}:t{n}", f"{ws}:p{n}"
-        real_ws = "wX" if state.get("wrong_workspace") else ws
-        cwd = "/" if state.get("wrong_cwd") else opts["--cwd"]
-        state.setdefault("tabs", {})[tab_id] = {"tab_id": tab_id, "workspace_id": real_ws, "label": opts.get("--label")}
-        state.setdefault("panes", {})[pane_id] = {"pane_id": pane_id, "tab_id": tab_id, "workspace_id": real_ws,
-                                                   "cwd": cwd, "pid": None}
-        save(state)
-        out("tab:create", {"tab": {"tab_id": tab_id, "workspace_id": real_ws, "label": opts.get("--label")},
-                           "root_pane": {"pane_id": pane_id, "tab_id": tab_id, "workspace_id": real_ws,
-                                         "cwd": cwd, "agent_status": "unknown"}})
-    elif args[:2] == ["tab", "get"]:
-        tab = state.get("tabs", {}).get(args[2]) or fail(f"tab not found: {args[2]}")
-        out("tab:get", {"tab": tab, "type": "tab_info"})
-    elif args[:2] == ["tab", "close"]:
-        state.get("tabs", {}).pop(args[2], None)
-        save(state)
-        out("tab:close", {})
-    elif args[:2] == ["pane", "run"]:
-        if state.get("fail_run"):
-            fail("simulated command submission failure")
-        pane = state["panes"].get(args[2]) or fail("pane not found")
-        command = " ".join(args[3:])
-        proc = subprocess.Popen(["sh", "-c", "exec " + command], cwd=pane["cwd"], start_new_session=True,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        pane["pid"] = proc.pid
-        pane["command"] = command
-        state.setdefault("pids", []).append(proc.pid)
-        save(state)
-        out("pane:run", {})
-    elif args[:2] == ["pane", "get"]:
-        pane, argv, agent, status = pane_view(state, args[2])
-        view = {k: v for k, v in pane.items() if k not in ("pid", "command")}
-        view.update({"agent": agent, "agent_status": status})
-        out("pane:get", {"pane": view, "type": "pane_info"})
-    elif args[:2] == ["pane", "process-info"]:
-        if len(args) < 4 or args[2] != "--pane":
-            fail("unknown option: " + " ".join(args[2:]))
-        pane, argv, _, _ = pane_view(state, args[3])
-        procs = [{"argv": argv}] if argv else []
-        out("pane:process_info", {"process_info": {"foreground_processes": procs}})
-    else:
-        fail("fake herdr: unsupported command " + " ".join(args))
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])
+main(process.argv.slice(2));

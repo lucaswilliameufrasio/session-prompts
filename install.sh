@@ -47,18 +47,29 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "python3 (3.11 or newer) is required; nothing was installed." >&2
+if ! command -v node >/dev/null 2>&1; then
+  echo "Node.js 24 or newer is required (node is not on PATH); nothing was installed." >&2
   exit 1
 fi
-if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'; then
-  echo "python3 is older than 3.11; nothing was installed." >&2
+node_version=$(node --version 2>/dev/null || echo unknown)
+node_major=${node_version#v}
+node_major=${node_major%%.*}
+case "$node_major" in
+  ''|*[!0-9]*) node_major=0 ;;
+esac
+if [ "$node_major" -lt 24 ]; then
+  printf 'Node.js 24 or newer is required (found %s); nothing was installed.\n' "$node_version" >&2
   exit 1
 fi
 
 # atomic_replace SRC DST: rename SRC over DST in one step (also for symlinks to directories).
 atomic_replace() {
-  python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$1" "$2"
+  node -e 'require("node:fs").renameSync(process.argv[1], process.argv[2])' "$1" "$2"
+}
+
+# has_dependencies PACKAGE_JSON: true when it declares runtime dependencies.
+has_dependencies() {
+  node -e 'const p = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.exit(Object.keys(p.dependencies || {}).length > 0 ? 0 : 1)' "$1"
 }
 
 # version_of CMD prints vX.Y.Z from "session-prompts vX.Y.Z", or nothing.
@@ -93,13 +104,13 @@ compare_versions() {
 }
 
 source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-for path in bin/session-prompts session_prompts/__init__.py skills templates; do
+for path in bin/session-prompts src/cli/main.ts src/core/operations.ts package.json skills templates; do
   if [ ! -e "$source_dir/$path" ]; then
     printf 'Incomplete package, missing %s; nothing was installed.\n' "$path" >&2
     exit 1
   fi
 done
-new_version=$(version_of python3 "$source_dir/bin/session-prompts")
+new_version=$(version_of sh "$source_dir/bin/session-prompts")
 if [ -z "$new_version" ]; then
   echo "The package does not report its version; nothing was installed." >&2
   exit 1
@@ -159,14 +170,31 @@ if [ "$copy_files" -eq 1 ]; then
   stage="$install_root/.$new_version.new.$$"
   staged="$stage"
   mkdir -- "$stage"
-  for item in bin session_prompts skills templates bootstrap docs examples README.md CHANGELOG.md LICENSE install.sh; do
+  for item in bin src package.json package-lock.json skills templates bootstrap docs examples README.md CHANGELOG.md LICENSE install.sh; do
     if [ -e "$source_dir/$item" ]; then
       cp -R -- "$source_dir/$item" "$stage/"
     fi
   done
-  find "$stage" -name __pycache__ -type d -prune -exec rm -rf {} +
+  if [ -d "$source_dir/web/build" ]; then
+    mkdir -p -- "$stage/web"
+    cp -R -- "$source_dir/web/build" "$stage/web/build"
+  fi
+  # Runtime dependencies: a release archive ships production node_modules; a Git
+  # checkout's node_modules may hold dev tools, so it is installed fresh instead.
+  if [ -d "$source_dir/node_modules" ] && [ ! -e "$source_dir/.git" ]; then
+    cp -R -- "$source_dir/node_modules" "$stage/"
+  elif has_dependencies "$stage/package.json"; then
+    if ! command -v npm >/dev/null 2>&1 || [ ! -f "$stage/package-lock.json" ]; then
+      echo "Runtime dependencies are needed and npm (or package-lock.json) is missing; nothing was installed." >&2
+      exit 1
+    fi
+    if ! (cd "$stage" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null); then
+      echo "npm ci --omit=dev failed; nothing was installed." >&2
+      exit 1
+    fi
+  fi
   chmod 755 "$stage/bin/session-prompts" "$stage/install.sh" 2>/dev/null || true
-  if ! [ "$(version_of python3 "$stage/bin/session-prompts")" = "$new_version" ]; then
+  if ! [ "$(version_of sh "$stage/bin/session-prompts")" = "$new_version" ]; then
     echo "The staged copy does not run; nothing was installed." >&2
     exit 1
   fi

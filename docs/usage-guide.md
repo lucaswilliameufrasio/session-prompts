@@ -22,19 +22,29 @@ $TOOLKIT/bin/session-prompts doctor
 Expected (paths differ):
 
 ```
-python:   3.14.10 (/usr/bin/python3)
-herdr:    /home/you/.local/bin/herdr
+session-prompts v0.2.0 (/home/you/projects/session-prompts)
+node:     v26.13.1 (/usr/bin/node)
+database: /home/you/.local/share/session-prompts/prompts.db (ok; schema 2; 3 prompts (2 active), 2 tasks, 5 launches, 0 versions, 0 project defaults)
+config:   /home/you/.config/session-prompts/config.toml (absent, defaults used)
 claude:   /home/you/.local/bin/claude
 opencode: /home/you/.opencode/bin/opencode
-gh:       /usr/bin/gh
-database: /home/you/.local/share/session-prompts/prompts.db (ok)
-config:   /home/you/.config/session-prompts/config.toml (absent, defaults used)
+grok:     not found
+agy:      not found
+gh:       /usr/bin/gh (only needed for GitHub Issues; not called)
+herdr:    /home/you/.local/bin/herdr
 herdr:    tasks (w1), review (w2), ...
+defaults: none saved
 ```
+
+`doctor` only reads: it never creates or upgrades the database, never changes
+settings and never opens a session. A database that does not exist yet shows
+`(not created yet; ...)`. `doctor --json` prints the same report as JSON. The
+exit code is `1` when the database or config is broken or a saved project
+default points at a missing checkout or a workspace that no longer resolves.
 
 Check before moving on:
 
-- `python` is 3.11 or newer.
+- `node` is 24 or newer (`bin/session-prompts` refuses older versions).
 - `herdr` and at least one harness (`claude`, `opencode`, `grok` or `agy`) show a path, not `not found`.
 - The last `herdr:` line lists your workspaces. If it says `not reachable`,
   start Herdr first.
@@ -182,6 +192,29 @@ Expected: `list` shows `#1 active P1 ... checkout=<DEMO>/demo-repo-a launched=-`
 Check: the checkout is right. If `list` says `checkout=UNRESOLVED`, record it:
 `$SP set-checkout 1 /path/to/checkout`.
 
+### 5.3b Change a saved prompt: `edit`, `versions`, `restore-version`
+
+```sh
+printf '# T-1 - Add a greeting command\nPrint Hello, NAME! and exit 2 without a name.\n' > $DEMO/t1-v2.md
+$SP edit 1 --file $DEMO/t1-v2.md --note "state the exit code"
+$SP versions 1
+```
+
+Expected:
+
+```
+prompt #1 edited; the previous text is version 1 (session-prompts versions 1)
+v1   2026-12-06 20:40  d53b3e596490  Add a greeting command  (state the exit code)
+now  3d4ac6fb5ca4  Add a greeting command
+```
+
+`$SP edit 1` without `--file` opens `$VISUAL` (or `$EDITOR`) on the current
+text; `--title "..."` alone changes only the title. `$SP versions 1 --show 1`
+prints an earlier text, and `$SP restore-version 1 1` makes it current again
+(`prompt #1 restored to version 1; the replaced text is version 2`), so
+nothing is ever lost. Editing a prompt to exactly the text of another active
+prompt of the same task is refused; keep one and archive the other.
+
 ### 5.4 Launch the saved prompt: `launch` (needs real Herdr)
 
 ```sh
@@ -210,6 +243,40 @@ how far the agent may go: `local` (default), `commit`, `pr`, `merge`,
 tracker status.
 
 Then run it without `--dry-run`.
+
+## 6a. Save per-project defaults: `defaults`
+
+Typing `--harness`, `--workspace` and `--cwd` every time is optional once a
+project has defaults. They are kept in the database, never in a tracked file:
+
+```sh
+$SP defaults set md:$DEMO/demo-repo-a --harness claude --workspace <workspace>
+$SP defaults list
+$SP launch 1 --dry-run
+```
+
+Expected:
+
+```
+saved markdown:local/<DEMO>/demo-repo-a
+  checkout:  -
+  harness:   claude
+  workspace: <workspace>
+...
+DRY RUN - nothing was created
+  Workspace: <workspace> (<id>)
+```
+
+The key can be a task reference (`gh:owner/repo#12`), a project key
+(`github:github.com/owner/repo`, `markdown:local/<path>`), `gh:owner/repo` or
+`md:<dir>`. Each setting is taken from the explicit option first, then the
+saved prompt's own checkout, then these project defaults, then the config
+(`[checkouts]`, `[defaults]`). `start` needs no `--cwd` when the project has a
+default checkout. If a saved workspace stops resolving to exactly one Herdr
+workspace (renamed, removed, or a second one with the same label), launching
+stops with an error naming it; the focused workspace is never used instead.
+Remove settings with `$SP defaults unset <key> [--field workspace]`.
+`$SP projects` lists every project with prompts, cached tasks or defaults.
 
 ## 6b. Choose the language the session talks to you in
 
@@ -280,8 +347,9 @@ session-prompts exec 1 --harness claude
 # if session-prompts is not on PATH: /path/to/toolkit/bin/session-prompts launch 1 ...
 ```
 
-Run in the current terminal (it replaces the CLI process with the harness,
-in the recorded checkout; your shell's own directory and branch are untouched):
+Run in the current terminal (the harness runs in the foreground, in the
+recorded checkout, and its exit code becomes the command's; your shell's own
+directory and branch are untouched):
 
 ```sh
 $SP exec 1 --harness claude --dry-run     # prints cwd and argv
@@ -353,6 +421,26 @@ herdr pane get <pane>
 CONFLICT: <task> has several active prompts (#2, #1). Both are kept; archive the one you do not want with `session-prompts archive <id>`.
 ```
 
-`next` lists it under `CONFLICTS`. Compare with `$SP show 1` and `$SP show 2`,
-then `$SP archive <the one you do not want>`. Nothing is archived
-automatically.
+`next` lists it under `CONFLICTS` and `$SP conflicts` lists every such task.
+Compare with `$SP show 1` and `$SP show 2`, then
+`$SP archive <the one you do not want>`. Nothing is archived automatically.
+
+## Updating
+
+```sh
+session-prompts update --check
+session-prompts update
+```
+
+Expected for `--check`:
+
+```
+running:   v0.2.0
+latest:    v0.2.0 (lucaswilliameufrasio/session-prompts)
+up to date
+```
+
+`update` only works on an installed copy (it refuses to run from a Git
+checkout); it downloads the newest release's installer and runs it, which
+verifies the checksum and switches the install atomically. See
+[releasing.md](releasing.md).

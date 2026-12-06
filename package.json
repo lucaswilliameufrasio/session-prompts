@@ -1,0 +1,23 @@
+{
+  "name": "session-prompts",
+  "version": "0.2.0",
+  "description": "Save, prioritize and launch task session prompts across repositories.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "session-prompts": "bin/session-prompts"
+  },
+  "scripts": {
+    "check": "sh scripts/check.sh",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
