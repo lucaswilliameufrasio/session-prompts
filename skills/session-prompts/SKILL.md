@@ -1,11 +1,9 @@
 ---
 name: session-prompts
 description: >-
-  Save reviewed task prompts, browse and prioritize them, and open fresh
-  interactive agent sessions (Claude Code, OpenCode, Grok or Antigravity) in a chosen Herdr
-  workspace with the session-prompts CLI. Use when asked to save, list, pick
-  next, launch or start a task session, or to learn the workflow. Saving and
-  launching are separate actions.
+  Save reviewed task prompts, pick the next one and open agent sessions in a
+  Herdr workspace with the session-prompts CLI. Use to save, list, prioritize
+  or launch task sessions; saving and launching are separate actions.
 ---
 
 # Session prompts

@@ -1,11 +1,9 @@
 ---
 name: task-session-prompt
 description: >-
-  Read one or more task references (GitHub Issue, Jira or other tracker issue,
-  or versioned Markdown task) and draft one copyable, self-contained prompt per
-  delivery session, with order and conflicts for several tasks. Use when asked
-  to prepare, draft or write a session prompt for a task. Drafting never saves
-  or launches anything.
+  Draft one self-contained session prompt per task from GitHub, Jira or
+  Markdown task references, with order and conflicts. Use when asked to
+  prepare a session prompt; drafting never saves or launches anything.
 ---
 
 # Task session prompt
