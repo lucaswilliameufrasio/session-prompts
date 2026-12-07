@@ -67,6 +67,14 @@ Use the manual bootstrap prompt in the toolkit
 tab creation with an explicit workspace and checkout, and starting the harness
 in the returned pane.
 
+## Interfaces
+
+The same store and operations are available as a CLI, a terminal UI
+(`session-prompts tui`) and a local web app (`session-prompts web`, loopback
+only). Suggest the TUI or web app when the person wants to browse, edit or
+review visually; use the CLI yourself (it is scriptable and prints exact
+reports). `session-prompts update` updates all three.
+
 ## Language
 
 Talk to the person in the language they explicitly request; otherwise the

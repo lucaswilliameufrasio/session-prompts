@@ -2,7 +2,7 @@
 
 ## Install
 
-From a published release (Linux and macOS, Python 3.11+):
+From a published release (Linux and macOS, Node.js 24+):
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL https://github.com/lucaswilliameufrasio/session-prompts/releases/latest/download/session-prompts-installer.sh | sh -s -- --skills
@@ -19,7 +19,7 @@ touched):
 
 | Path | Content |
 | --- | --- |
-| `~/.local/share/session-prompts/releases/vX.Y.Z/` | Versioned copy of the toolkit; previous versions are kept |
+| `~/.local/share/session-prompts/releases/vX.Y.Z/` | Versioned copy of the toolkit (CLI, core, TUI, built web app, production `node_modules`); previous versions are kept |
 | `~/.local/share/session-prompts/releases/current` | Link to the active version, switched atomically |
 | `~/.local/bin/session-prompts` | Link to `current/bin/session-prompts` |
 | `~/.agents/skills/<skill>` (with `--skills`) | Link to `current/skills/<skill>` |
@@ -36,7 +36,27 @@ Options: `--bin-dir DIR`, `--install-root DIR`, `--skills`,
 `--tag vX.Y.Z`, `--repo owner/name` and `--from-dir DIR` (install from
 already downloaded assets with the same checksum check).
 
+The installer needs Node.js 24 or newer and refuses to install otherwise. A
+release archive carries its production `node_modules`; installing from a Git
+checkout instead runs `npm ci --omit=dev` in the staged copy when
+`package.json` declares runtime dependencies (none today).
+
 Check: `session-prompts --version` and `session-prompts doctor`.
+
+Update an installed copy later with:
+
+```sh
+session-prompts update --check   # running version and newest release, changes nothing
+session-prompts update           # download and run the newest release's installer
+```
+
+`update` finds the newest tag from the redirect of
+`https://github.com/<repo>/releases/latest` (a HEAD request, no GitHub API),
+downloads that release's `session-prompts-installer.sh` and runs it with `sh`,
+adding `--skills` when `~/.agents/skills/session-prompts` is a session-prompts
+link. `--version vX.Y.Z` picks a release, `--repo owner/name` another
+repository; `SESSION_PROMPTS_RELEASE_BASE` replaces `https://github.com`
+(tests point it at a local server). It refuses to run from a Git checkout.
 
 Uninstall: remove `~/.local/bin/session-prompts`, the skill links that point
 into `session-prompts`, and `~/.local/share/session-prompts/releases`. The
@@ -55,7 +75,7 @@ last step is local.
    sh scripts/prepare-release.sh X.Y.Z
    ```
 
-   Bumps `session_prompts/__init__.py`, regenerates `CHANGELOG.md`, runs
+   Bumps the version in `package.json` (and `package-lock.json`), regenerates `CHANGELOG.md`, runs
    `scripts/check.sh`, commits `chore(release): vX.Y.Z` and creates the
    annotated tag `vX.Y.Z`. It refuses a version that is not newer than the last
    tag, and rolls the files back if the gate fails. Nothing is pushed.
@@ -67,8 +87,12 @@ last step is local.
    ```
 
    Requires a clean tree with `HEAD` tagged `vX.Y.Z` and the code reporting
-   that version; runs the gate again. Produces
-   `session-prompts-vX.Y.Z.tar.gz` (tracked files only, deterministic),
+   that version; runs the gate again. Build the web app first
+   (`npm run build:web`) so `web/build/` exists; without it the archive has no
+   web app and a warning is printed. Produces
+   `session-prompts-vX.Y.Z.tar.gz` (tracked files, production `node_modules`
+   from `npm ci --omit=dev`, and `web/build/`; deterministic order, owners and
+   timestamps),
    `session-prompts-installer.sh` (tag and repository filled in),
    `SHA256SUMS`, `COMMIT` and `RELEASE-NOTES.md` (install instructions, this
    version's changelog section and the verified commit).

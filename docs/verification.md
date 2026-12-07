@@ -1,9 +1,62 @@
 # Verification record
 
+## TypeScript rewrite (branch `feat/typescript-rewrite`, uncommitted on top of `e531580`)
+
+Node.js 26.13.1, TypeScript 7.0.2 (`tsc --noEmit`), Linux, 2026-12-06. Not yet
+run on Node 24 or macOS locally; CI covers ubuntu/macos x node 24/26 once it runs.
+
+`scripts/check.sh` passed: `sh -n` on every shell script, `tsc --noEmit -p .`,
+`bin/session-prompts --help`, and `node --test tests/*.test.ts`: **35 tests,
+all passing** (`toolkit.test.ts` 20 ported from `test_toolkit.py`,
+`install.test.ts` 6 = the 5 from `test_install.py` plus a Node < 24 refusal,
+`features.test.ts` 9 new). `toolkit.test.ts` also passed with
+`FAKE_HERDR_NO_PROC=1` (the macOS path of the fake Herdr). The fakes
+(`tests/fakes/herdr`, `fake-harness`, `gh`, `tracker-adapter`) are Node
+scripts; Python is no longer needed. `actionlint` (1.7.12) and `shellcheck`
+(0.11.0) passed.
+
+| Requirement | Test |
+| --- | --- |
+| All v0.2.0 behaviour (identity, dedup, conflicts, launch states, exact argv through the sh runner, reply language, readiness, sources, acceptance) | the 20 tests in `tests/toolkit.test.ts` |
+| Edit keeps versions; restore recorded as a new version; `$EDITOR` path | `edit keeps earlier versions; restore is recorded as a new version` |
+| Editing to another active prompt's text is refused; conflicts resolve only by archive | `editing to another active prompt's text is refused; ...` |
+| Project defaults: option > prompt checkout > project default > config; `start` without `--cwd` | `project defaults resolution order` |
+| A stored workspace that became ambiguous or vanished is an error, no tab, never the focused one | `a stored workspace that no longer resolves is an error, ...` |
+| `doctor`: missing harness, unreachable/missing Herdr, does not create the DB | `doctor reports missing harness and unreachable herdr ...` |
+| v0.1 and v0.2 databases migrated in place; v0.2 body hash reproduced | `v0.1 and v0.2 databases are migrated in place ...` |
+| `update --check` from the releases/latest redirect (local fake server); refused from a Git checkout | `update --check reads the latest release from the redirect ...` |
+| `update` downloads and runs the newer installer with `--skills` | `update downloads and runs the newer release installer ...` |
+| Typed operations API: structured errors, JSON-serialisable plan, launch report | `operations API returns structured validation errors and plain data` |
+
+Migration and parity against real data (copies only; the real database's
+SHA-256 was the same before and after):
+
+- A database written by the Python v0.2.0 CLI (`sync`, `import` with a batch
+  note and `reply-language`, a conflicting `add`, `record`, `exec`, `archive`)
+  and a copy of the real `~/.local/share/session-prompts/prompts.db` were read
+  by both CLIs. `list --all`, `list --all --json`, `show <id>`,
+  `show <id> --body`, `history` and `next` printed byte-identical output; the
+  only differences were the toolkit path in `show --command` and the age of
+  the task snapshot in `next`.
+- The TS CLI added `prompt_versions` and `project_defaults` and set
+  `schema_version` 2; the Python v0.2.0 CLI still reads the upgraded copy.
+  Re-importing the same texts (also with different trailing whitespace) was
+  skipped as identical, so body hashes match.
+- `update --check` was run once against github.com (a HEAD on
+  `releases/latest`, not the API): `latest: v0.2.0`, `up to date`.
+
+Not verified in this round: a real Herdr launch with the new sh runner (only
+the fake Herdr, which runs the submitted command with `sh -c`; real Herdr types
+it into the pane shell), a real `update` of an installed copy from GitHub,
+Node 24, macOS, and the TUI/web front ends (built separately on
+`src/core/operations.ts`).
+
+## v0.2.0 and earlier (Python implementation)
+
 Revision verified: `5a46e7adbc180521dcaf48f9f4a6c555e6c925ce` (2026-12-05), Linux,
 Python 3.14.10, Herdr 0.9.3.
 
-## Simulated (automated suite: `scripts/check.sh`, 16 tests, all passing)
+### Simulated (automated suite: `scripts/check.sh`, 16 tests, all passing)
 
 Runs the CLI as a subprocess from a temporary directory outside the toolkit,
 against two synthetic Git repositories and a temporary SQLite database. Herdr,
@@ -29,7 +82,7 @@ argv, so the runner and argv preservation are exercised end to end.
 | A passing build does not mark an unverified criterion complete | `test_passing_build_does_not_accept_unverified_criterion` |
 | Database inside Git refused | `test_database_inside_git_is_refused` |
 
-## Real Herdr (manual, once, no agent session)
+### Real Herdr (manual, once, no agent session)
 
 Against the real Herdr server, with a **fake harness** installed as `claude`
 (a script that sleeps; no agent was started), from a temporary database:
@@ -54,7 +107,7 @@ Observed: Herdr's agent detection reported `agent: claude` for the fake
 script named `claude`, so detection is a weak signal on its own. The launcher
 therefore also requires the exact-prompt argv match.
 
-## Not verified
+### Not verified
 
 - A real Claude Code, OpenCode, Grok or Antigravity session started through `launch`, `start` or
   `generate` (not opened, by request). Their entry points come from their
@@ -67,7 +120,7 @@ therefore also requires the exact-prompt argv match.
 - macOS; fish/zsh/bash pane shells beyond the one in use (the submitted
   command uses only quoting valid in all three).
 
-## Installer and release (v0.1.0)
+### Installer and release (v0.1.0)
 
 - `scripts/check.sh` now also runs `tests/test_install.py` (5 tests, temporary
   HOME): fresh install, same-version no-op, update, refused and allowed
@@ -85,7 +138,7 @@ therefore also requires the exact-prompt argv match.
   linked the skills.
 - Not verified: macOS.
 
-## Harnesses, macOS CI and reply language (after v0.1.0)
+### Harnesses, macOS CI and reply language (after v0.1.0)
 
 - Grok (`grok <prompt>`) and Antigravity (`agy --prompt-interactive <prompt>`)
   are covered by the simulated suite (exact argv, confirmed startup through
@@ -101,3 +154,33 @@ therefore also requires the exact-prompt argv match.
   ignored), a saved prompt whose reply language changes without a duplicate,
   replacement of a drafted reply line, and a source scan proving no code reads
   the locale.
+
+## TypeScript rewrite, terminal UI and web app (branch feat/typescript-rewrite, 2026-12-06)
+
+All launches below are SIMULATED (fake Herdr and fake harnesses from
+`tests/fakes/`); no real Herdr tab or agent session was opened.
+
+- `sh scripts/check.sh`: shell syntax, `tsc --noEmit` (TypeScript 7.0.2),
+  `--help`, 49 `node:test` tests (toolkit 20, install 6, features 9, TUI 5,
+  web 9) and `svelte-check` (0 errors, 0 warnings).
+- Data parity with v0.2.0: outputs of `list`, `show`, `history`, `next` were
+  byte-identical between the Python v0.2.0 CLI and the TypeScript CLI on a
+  v0.2.0 database; migration adds `prompt_versions` and `project_defaults`;
+  the real database was not written (checksum unchanged).
+- TUI in a real PTY (Python `pty` driver): alternate screen entered and left
+  (terminal restored), list, detail, multiline edit saved as a new version,
+  resize to 64x18 and 40x10 ("Terminal too small"), exit code 0.
+- Web app in Chromium (Playwright 1.65.2) against the built app: create, edit,
+  version compare and restore, archive/unarchive, launch review choosing a
+  non-focused workspace, launch, direct start, failure after tab creation,
+  ambiguous workspace, missing harness, Herdr unavailable with CLI fallback,
+  keyboard-only navigation; screenshots at 1440, 1024 and 390 px reviewed.
+- Cross-interface flow on one temporary database: a multiline prompt saved in
+  the web app (browser) was read by the CLI, edited in the TUI (real PTY),
+  seen edited by the CLI and the web app, archived in the TUI and seen as
+  archived by the CLI and the web app; version 1 stayed recoverable
+  (`versions 1 --json` and the web history link).
+
+Not verified: a real Herdr launch with the new sh runner, a real `update` of
+an installed copy, Node 24 and macOS locally (CI covers ubuntu and macOS with
+Node 24 and 26 once pushed).

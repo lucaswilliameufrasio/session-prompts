@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// Fake interactive harness (installed as `claude` / `opencode` / `grok` / `agy` in a temp bin).
+//
+// Records its argv and cwd to $FAKE_HARNESS_LOG/<pid>.json, then either exits
+// with $FAKE_HARNESS_EXIT or stays alive for $FAKE_HARNESS_SLEEP seconds.
+import fs from "node:fs";
+import path from "node:path";
+
+const log = process.env.FAKE_HARNESS_LOG;
+if (log) {
+  // argv[0] is the script path, like a native executable's own argv[0].
+  const argv = [process.argv[1], ...process.argv.slice(2)];
+  fs.writeFileSync(path.join(log, `${process.pid}.json`), JSON.stringify({ argv, cwd: process.cwd() }));
+}
+const code = process.env.FAKE_HARNESS_EXIT;
+if (code !== undefined) {
+  process.exit(Number(code));
+}
+setTimeout(() => {}, Number(process.env.FAKE_HARNESS_SLEEP ?? "30") * 1000);

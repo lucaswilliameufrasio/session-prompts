@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+// Synthetic external tracker adapter: prints one task as JSON.
+const [instance, taskId] = process.argv.slice(2);
+process.stdout.write(
+  JSON.stringify({
+    title: `Synthetic ${taskId}`,
+    status: "To Do",
+    priority: "High",
+    acceptance: ["Synthetic criterion"],
+    url: `https://${instance}/browse/${taskId}`,
+  }) + "\n",
+);

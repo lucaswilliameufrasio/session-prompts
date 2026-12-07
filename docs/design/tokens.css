@@ -1,0 +1,316 @@
+/*
+ * session-prompts web design tokens.
+ * Direction: "Terminal ledger" (see docs/design/web-design-system.md).
+ *
+ * Theme resolution:
+ *   1. <html data-theme="dark|light"> wins when present (user override).
+ *   2. Otherwise prefers-color-scheme decides; dark is the default.
+ * Density: <html data-density="compact"> tightens rows and controls.
+ *
+ * Components MUST use the semantic tokens (--sp-*) below, never raw values.
+ * Contrast ratios in comments are WCAG 2.x, computed against the stated surface.
+ * No external font requests: every family is a locally installed/system font.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Theme-independent tokens                                           */
+/* ------------------------------------------------------------------ */
+:root {
+  /* Type families (system / open fonts only, no CDN) */
+  --sp-font-sans: system-ui, -apple-system, "Segoe UI", "Inter", "Noto Sans",
+    "Cantarell", "Ubuntu", "Roboto", "Helvetica Neue", Arial, sans-serif;
+  --sp-font-mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono",
+    "Fira Code", "Source Code Pro", Menlo, Consolas, "Liberation Mono",
+    "DejaVu Sans Mono", monospace;
+
+  /* Type scale: size / line-height pairs (rem assumes 16px root, user zoom respected) */
+  --sp-text-xs: 0.75rem;     /* 12px - kbd, timestamps, column headers */
+  --sp-text-xs-lh: 1rem;     /* 16px */
+  --sp-text-sm: 0.8125rem;   /* 13px - metadata, badges, dense rows, mono refs */
+  --sp-text-sm-lh: 1.125rem; /* 18px */
+  --sp-text-md: 0.875rem;    /* 14px - UI body, row titles, inputs */
+  --sp-text-md-lh: 1.25rem;  /* 20px */
+  --sp-text-lg: 1rem;        /* 16px - panel titles, long-form help */
+  --sp-text-lg-lh: 1.5rem;   /* 24px */
+  --sp-text-xl: 1.25rem;     /* 20px - screen/object title */
+  --sp-text-xl-lh: 1.75rem;  /* 28px */
+  --sp-text-2xl: 1.5rem;     /* 24px - launch outcome headline only */
+  --sp-text-2xl-lh: 2rem;    /* 32px */
+
+  --sp-weight-regular: 400;
+  --sp-weight-medium: 500;
+  --sp-weight-semibold: 600;
+
+  --sp-tracking-tight: -0.011em; /* xl and 2xl titles */
+  --sp-tracking-normal: 0;
+  --sp-tracking-mono: 0;
+
+  /* Spacing (4px base) */
+  --sp-space-0: 0;
+  --sp-space-px: 1px;
+  --sp-space-0-5: 0.125rem; /* 2 */
+  --sp-space-1: 0.25rem;    /* 4 */
+  --sp-space-1-5: 0.375rem; /* 6 */
+  --sp-space-2: 0.5rem;     /* 8 */
+  --sp-space-3: 0.75rem;    /* 12 */
+  --sp-space-4: 1rem;       /* 16 */
+  --sp-space-5: 1.25rem;    /* 20 */
+  --sp-space-6: 1.5rem;     /* 24 */
+  --sp-space-8: 2rem;       /* 32 */
+  --sp-space-10: 2.5rem;    /* 40 */
+  --sp-space-12: 3rem;      /* 48 */
+  --sp-space-16: 4rem;      /* 64 */
+
+  /* Sizes */
+  --sp-row-height: 2.25rem;      /* 36px list row */
+  --sp-control-height: 2rem;     /* 32px buttons, inputs, chips */
+  --sp-control-height-sm: 1.5rem;/* 24px inline actions, kbd groups */
+  --sp-target-min: 1.5rem;       /* 24px WCAG 2.5.8 minimum pointer target */
+  --sp-sidebar-width: 14.5rem;   /* 232px */
+  --sp-detail-min: 30rem;        /* 480px */
+  --sp-measure-prose: 68ch;      /* help text, batch notes */
+  --sp-measure-code: 100ch;      /* prompt editor column */
+  --sp-topbar-height: 3rem;      /* 48px */
+  --sp-icon-sm: 0.875rem;        /* 14px */
+  --sp-icon-md: 1rem;            /* 16px */
+
+  /* Radius */
+  --sp-radius-1: 3px;  /* kbd, badges, proof-ladder cells */
+  --sp-radius-2: 6px;  /* buttons, inputs, chips, rows (hover fill) */
+  --sp-radius-3: 8px;  /* panels, popovers, toasts, editor */
+  --sp-radius-4: 12px; /* modal, command palette */
+
+  /* Borders */
+  --sp-border-width: 1px;
+  --sp-focus-width: 2px;
+  --sp-focus-offset: 2px;
+
+  /* Motion */
+  --sp-duration-instant: 0ms;
+  --sp-duration-quick: 100ms;   /* hover, press, chip toggle */
+  --sp-duration-regular: 160ms; /* popover, toast enter, row reveal */
+  --sp-duration-panel: 240ms;   /* side panel, modal */
+  --sp-duration-exit: 120ms;    /* exits are faster than entries */
+  --sp-ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --sp-ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --sp-shift-enter: 4px;        /* max translate for enter animations */
+
+  /* Layers */
+  --sp-z-sticky: 10;
+  --sp-z-popover: 30;
+  --sp-z-toast: 40;
+  --sp-z-modal: 50;
+  --sp-z-palette: 60;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dark theme (default)                                               */
+/* ------------------------------------------------------------------ */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces: elevation by lightness, not shadow */
+  --sp-bg-canvas: #0d0e10;   /* app background, list column */
+  --sp-bg-panel: #131417;    /* sidebar, detail panel, editor */
+  --sp-bg-raised: #1a1b1f;   /* row hover, input fill, code block */
+  --sp-bg-pressed: #222328;  /* row selected, pressed button */
+  --sp-bg-overlay: rgb(5 6 8 / 0.72); /* modal scrim */
+
+  /* Text (contrast vs canvas / vs pressed) */
+  --sp-text-primary: #ececee;   /* 16.4 / 13.3 */
+  --sp-text-secondary: #acb0b8; /*  8.9 /  7.2 */
+  --sp-text-tertiary: #8c919a;  /*  6.1 /  5.0 - min for any readable text */
+  --sp-text-on-accent: #0d0e10; /*  8.7 on accent */
+  --sp-text-on-primary: #0d0e10;/* 16.4 on primary button */
+
+  /* Lines */
+  --sp-border-subtle: #212226;  /* dividers between rows (decorative) */
+  --sp-border: #2c2e33;         /* panel edges, section rules (decorative) */
+  --sp-border-control: #6e727a; /* input / chip outline: 4.0 canvas, 3.6 raised (>= 3:1) */
+
+  /* Single accent: "cursor" teal. Focus, current place, links, selection */
+  --sp-accent: #3fc1b5;         /* 8.7 canvas */
+  --sp-accent-hover: #5ad0c5;
+  --sp-accent-subtle: #10282a;  /* selection tint; accent text 7.0, primary text 13.1 */
+
+  /* Primary action: inverted neutral, not the accent */
+  --sp-action-primary-bg: #ececee;
+  --sp-action-primary-bg-hover: #ffffff;
+
+  /* Status (text/icon colour, tint fill) - always paired with a word + glyph */
+  --sp-status-ok: #56c77f;        /* ready, confirmed, done: 9.1 canvas */
+  --sp-status-ok-subtle: #13251a; /* ok text on it: 7.6 */
+  --sp-status-warn: #e3a849;      /* blocked, uncertain, conflict: 9.2 canvas */
+  --sp-status-warn-subtle: #2a2112;/* 7.5 */
+  --sp-status-danger: #f27a72;    /* failed, validation error: 7.2 canvas */
+  --sp-status-danger-subtle: #2e1716;/* 6.2 */
+  --sp-status-neutral: #9a9ea6;   /* unknown, archived, not reached: 7.2 canvas */
+  --sp-status-neutral-subtle: #1c1d21;
+  --sp-status-info: var(--sp-accent);
+  --sp-status-info-subtle: var(--sp-accent-subtle);
+
+  /* Depth: only floating layers get a shadow */
+  --sp-shadow-float: 0 0 0 1px #2c2e33, 0 8px 24px rgb(0 0 0 / 0.5);
+  --sp-shadow-modal: 0 0 0 1px #34363c, 0 16px 48px rgb(0 0 0 / 0.6);
+
+  --sp-focus-ring: var(--sp-accent);
+  --sp-selection-bg: #1d4a47;
+}
+
+/* ------------------------------------------------------------------ */
+/* Light theme                                                        */
+/* ------------------------------------------------------------------ */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --sp-bg-canvas: #fbfbfa;
+    --sp-bg-panel: #f3f3f1;
+    --sp-bg-raised: #ebebe8;
+    --sp-bg-pressed: #e2e2de;
+    --sp-bg-overlay: rgb(23 24 26 / 0.4);
+
+    --sp-text-primary: #17181a;   /* 17.2 / 13.7 */
+    --sp-text-secondary: #4b5058; /*  7.8 /  6.3 */
+    --sp-text-tertiary: #5a5f68;  /*  6.2 /  4.9 */
+    --sp-text-on-accent: #ffffff; /*  6.4 on accent */
+    --sp-text-on-primary: #fbfbfa;/* 17.2 */
+
+    --sp-border-subtle: #e8e8e4;
+    --sp-border: #dadad5;
+    --sp-border-control: #7a7e86; /* 3.9 canvas, 3.4 raised */
+
+    --sp-accent: #076b65;         /* 6.2 canvas, 4.9 pressed */
+    --sp-accent-hover: #055a55;
+    --sp-accent-subtle: #e1f2f0;  /* accent text 5.5 */
+
+    --sp-action-primary-bg: #17181a;
+    --sp-action-primary-bg-hover: #000000;
+
+    --sp-status-ok: #176a39;         /* 6.4 canvas */
+    --sp-status-ok-subtle: #e5f3ea;  /* 5.8 */
+    --sp-status-warn: #875000;       /* 6.4 canvas */
+    --sp-status-warn-subtle: #f8eedc;/* 5.7 */
+    --sp-status-danger: #b02a22;     /* 6.3 canvas */
+    --sp-status-danger-subtle: #fbe7e5;/* 5.5 */
+    --sp-status-neutral: #575c65;    /* 6.5 canvas */
+    --sp-status-neutral-subtle: #efefec;
+
+    --sp-shadow-float: 0 0 0 1px #dadad5, 0 8px 24px rgb(23 24 26 / 0.12);
+    --sp-shadow-modal: 0 0 0 1px #d0d0cb, 0 16px 48px rgb(23 24 26 / 0.18);
+    --sp-selection-bg: #c4e6e2;
+  }
+}
+
+/* Explicit light override (same values as the media block above) */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --sp-bg-canvas: #fbfbfa;
+  --sp-bg-panel: #f3f3f1;
+  --sp-bg-raised: #ebebe8;
+  --sp-bg-pressed: #e2e2de;
+  --sp-bg-overlay: rgb(23 24 26 / 0.4);
+
+  --sp-text-primary: #17181a;
+  --sp-text-secondary: #4b5058;
+  --sp-text-tertiary: #5a5f68;
+  --sp-text-on-accent: #ffffff;
+  --sp-text-on-primary: #fbfbfa;
+
+  --sp-border-subtle: #e8e8e4;
+  --sp-border: #dadad5;
+  --sp-border-control: #7a7e86;
+
+  --sp-accent: #076b65;
+  --sp-accent-hover: #055a55;
+  --sp-accent-subtle: #e1f2f0;
+
+  --sp-action-primary-bg: #17181a;
+  --sp-action-primary-bg-hover: #000000;
+
+  --sp-status-ok: #176a39;
+  --sp-status-ok-subtle: #e5f3ea;
+  --sp-status-warn: #875000;
+  --sp-status-warn-subtle: #f8eedc;
+  --sp-status-danger: #b02a22;
+  --sp-status-danger-subtle: #fbe7e5;
+  --sp-status-neutral: #575c65;
+  --sp-status-neutral-subtle: #efefec;
+
+  --sp-shadow-float: 0 0 0 1px #dadad5, 0 8px 24px rgb(23 24 26 / 0.12);
+  --sp-shadow-modal: 0 0 0 1px #d0d0cb, 0 16px 48px rgb(23 24 26 / 0.18);
+  --sp-selection-bg: #c4e6e2;
+}
+
+/* ------------------------------------------------------------------ */
+/* Density                                                            */
+/* ------------------------------------------------------------------ */
+:root[data-density="compact"] {
+  --sp-row-height: 2rem;          /* 32px */
+  --sp-control-height: 1.75rem;   /* 28px */
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion: keep state changes, drop movement                  */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sp-duration-quick: 0ms;
+    --sp-duration-regular: 0ms;
+    --sp-duration-panel: 0ms;
+    --sp-duration-exit: 0ms;
+    --sp-shift-enter: 0px;
+  }
+}
+
+/* Forced colours (Windows High Contrast and similar): keep outlines visible */
+@media (forced-colors: active) {
+  :root {
+    --sp-focus-ring: Highlight;
+    --sp-border-control: CanvasText;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Base element defaults (safe to import globally)                    */
+/* ------------------------------------------------------------------ */
+html {
+  background: var(--sp-bg-canvas);
+  color: var(--sp-text-primary);
+  font-family: var(--sp-font-sans);
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-size: var(--sp-text-md);
+  line-height: var(--sp-text-md-lh);
+  font-weight: var(--sp-weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+code,
+kbd,
+pre,
+samp,
+textarea.sp-mono {
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-text-sm);
+  line-height: var(--sp-text-sm-lh);
+}
+
+::selection {
+  background: var(--sp-selection-bg);
+  color: var(--sp-text-primary);
+}
+
+:focus-visible {
+  outline: var(--sp-focus-width) solid var(--sp-focus-ring);
+  outline-offset: var(--sp-focus-offset);
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}

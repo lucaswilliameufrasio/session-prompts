@@ -1,5 +1,5 @@
 #!/bin/sh
-# Remote installer for a session-prompts release (Linux and macOS; needs python3 >= 3.11).
+# Remote installer for a session-prompts release (Linux and macOS; needs Node.js >= 24).
 #   curl --proto '=https' --tlsv1.2 -fsSL https://github.com/<repo>/releases/download/<tag>/session-prompts-installer.sh | sh -s -- --skills
 # Downloads the release archive and SHA256SUMS, verifies the checksum, then runs the
 # archive's install.sh. No sudo, no PATH edits.

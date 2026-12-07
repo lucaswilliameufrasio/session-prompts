@@ -1,11 +1,33 @@
-#!/usr/bin/env python3
-"""Entry point; works from any directory and through symlinks."""
-import os
-import sys
+#!/bin/sh
+# session-prompts entry point: works from any directory and through symlinks.
+# Runs src/cli/main.ts with Node.js >= 24 (built-in TypeScript type stripping).
+set -eu
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+file=$0
+while [ -L "$file" ]; do
+  link=$(readlink -- "$file")
+  case "$link" in
+    /*) file=$link ;;
+    *) file=$(dirname -- "$file")/$link ;;
+  esac
+done
+root=$(CDPATH='' cd -P -- "$(dirname -- "$file")/.." && pwd -P)
 
-from session_prompts.cli import main  # noqa: E402
-
-if __name__ == "__main__":
-    sys.exit(main())
+if ! command -v node >/dev/null 2>&1; then
+  echo "session-prompts: Node.js 24 or newer is required, but 'node' is not on PATH." >&2
+  exit 127
+fi
+node_version=$(node --version 2>/dev/null || echo unknown)
+node_major=${node_version#v}
+node_major=${node_major%%.*}
+case "$node_major" in
+  ''|*[!0-9]*)
+    printf 'session-prompts: cannot read the Node.js version (%s); Node.js 24 or newer is required.\n' "$node_version" >&2
+    exit 127
+    ;;
+esac
+if [ "$node_major" -lt 24 ]; then
+  printf 'session-prompts: Node.js 24 or newer is required; found %s.\n' "$node_version" >&2
+  exit 127
+fi
+exec node --disable-warning=ExperimentalWarning "$root/src/cli/main.ts" "$@"
