@@ -91,6 +91,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
   let cursor: Record<Tab, number> = { prompts: 0, ready: 0, start: 0, launches: 0, settings: 0 };
   let query = "";
   let searching = false;
+  let startEditing = false; // the Start tab's ref field takes keys only while this is true
   let project = ""; // "" = all projects
   let status: (typeof STATUSES)[number] = "active";
   let message: { text: string; error: boolean } | null = null;
@@ -929,11 +930,19 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     line(frame, 1, 4, "Mode", frame.theme.muted);
     line(frame, 12, 4, startMode === "start" ? "‹start now›  generate drafts   (ctrl+g switches)" : " start now  ‹generate drafts›  (ctrl+g switches)");
     line(frame, 1, 5, "Task ref", frame.theme.muted);
-    Input.Root(frame, { id: "start-ref", value: startRef, placeholder: startMode === "start" ? "gh:owner/repo#12 or md:/path/task.md" : "one or more refs separated by spaces", onValueChange: (v) => (startRef = v), onSubmit: () => submitStart() }, (root) =>
-      Input.Field(root, { x: 12, y: 5, columns: Math.max(10, frame.rect.columns - 13), rows: 1 }),
-    );
-    focusRequest ??= "start-ref/field";
-    line(frame, 1, 7, "↵ reviews the exact task, checkout, harness and workspace before anything opens.", frame.theme.muted);
+    if (startEditing) {
+      // Only drawn as a focusable field while editing: tui focuses any visible field on its own.
+      Input.Root(frame, { id: "start-ref", value: startRef, placeholder: startMode === "start" ? "gh:owner/repo#12 or md:/path/task.md" : "one or more refs separated by spaces", onValueChange: (v) => (startRef = v), onSubmit: () => submitStart() }, (root) =>
+        Input.Field(root, { x: 12, y: 5, columns: Math.max(10, frame.rect.columns - 13), rows: 1 }),
+      );
+    } else {
+      const placeholder = startMode === "start" ? "gh:owner/repo#12 or md:/path/task.md" : "one or more refs separated by spaces";
+      line(frame, 12, 5, startRef ? truncate(startRef, Math.max(10, frame.rect.columns - 13)) : placeholder, startRef ? undefined : frame.theme.muted);
+    }
+    if (startEditing) {
+      focusRequest ??= "start-ref/field";
+    }
+    line(frame, 1, 7, startEditing ? "↵ reviews the exact task, checkout, harness and workspace before anything opens. Esc leaves the field." : "Type a task ref (or ↵ / i to edit the field). 1-5 switch tabs.", frame.theme.muted);
   }
 
   function submitStart(): void {
@@ -942,6 +951,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
       say("Enter a task reference.", true);
       return;
     }
+    startEditing = false;
     if (startMode === "start") {
       openReview("start", { taskRef: refs[0]! }, { kind: "list" });
     } else {
@@ -989,7 +999,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
 
   function drawHelp(frame: Frame): void {
     const rows = [
-      "Global      1-5 switch tabs   ? help   q quit   r reload",
+      "Global      1-5 switch tabs (alt+1-5 also inside text fields)   ? help   q quit   r reload",
       "Lists       j/k or ↑/↓ move   g/G top/bottom   ↵ open",
       "Prompts     / search (↵ keeps, esc clears)   p project   s status (active/archived/all)",
       "            N new prompt   l review launch   a archive/restore (asks y/N)",
@@ -999,7 +1009,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
       "            Prompt text: shift+enter or ctrl+j new line; paste keeps lines",
       "Review      tab move   ←/→ harness/workspace   ↵ launch (only when no problems)   esc cancel",
       "Ready       ↵ open prompt or start a task without one   n start   N new prompt for the task",
-      "Start       type refs, ↵ review   ctrl+g start now / generate drafts",
+      "Start       type refs (↵/i edit, esc leaves the field), ↵ review   ctrl+g start now / generate drafts",
       "Settings    ↵ edit defaults   u unset all (asks y/N)",
       "",
       "Nothing opens a session until you press ↵ on a review with no problems.",
@@ -1066,12 +1076,19 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     refresh();
   }
 
+  function goTab(id: Tab): void {
+    tab = id;
+    view = { kind: "list" };
+    searching = false;
+    startEditing = false;
+    focusRequest = "";
+    refresh();
+  }
+
   function globalKeys(key: Key): boolean {
     for (const t of TABS) {
       if (key.text === t.key && !key.ctrl && !key.alt) {
-        tab = t.id;
-        view = { kind: "list" };
-        refresh();
+        goTab(t.id);
         return true;
       }
     }
@@ -1108,6 +1125,17 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     }
     message = null;
     const v = view;
+
+    // Alt+1..5 switch tabs from anywhere, even while a text field has the focus.
+    const altTab = key.alt && !key.ctrl ? TABS.find((t) => key.text === t.key || key.name === t.key) : undefined;
+    if (altTab) {
+      if ((v.kind === "form" && v.form.dirty) || (v.kind === "review" && (v.form.editing ?? -1) >= 0)) {
+        ask("Discard your changes?", () => goTab(altTab.id));
+      } else {
+        goTab(altTab.id);
+      }
+      return true;
+    }
 
     if (v.kind === "help") {
       view = v.back;
@@ -1303,11 +1331,32 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
         startMode = startMode === "start" ? "generate" : "start";
         return true;
       }
+      if (startEditing) {
+        // The ref field has the focus; only keys it does not use reach here.
+        if (matchesShortcut(key, "escape")) {
+          startEditing = false;
+          focusRequest = "";
+          return true;
+        }
+        return false;
+      }
+      if (matchesShortcut(key, "enter") || key.text === "i") {
+        startEditing = true;
+        return true;
+      }
       if (matchesShortcut(key, "escape")) {
         startRef = "";
         return true;
       }
-      // The ref input has the focus; only unhandled keys reach here.
+      if (globalKeys(key)) {
+        return true;
+      }
+      // Any other printable key starts typing a ref.
+      if (key.text && key.text.length === 1 && !key.ctrl && !key.alt && key.text >= " ") {
+        startRef += key.text;
+        startEditing = true;
+        return true;
+      }
       return false;
     }
     if (tab === "launches") {
@@ -1364,7 +1413,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
       case "ready":
         return ["j/k move", "↵ open/start", "n start", "N new prompt", "? help", "q quit"];
       case "start":
-        return ["↵ review", "ctrl+g mode", "esc clear", "1-5 tabs"];
+        return startEditing ? ["↵ review", "esc leave field", "alt+1-5 tabs", "ctrl+g mode"] : ["type ref", "↵/i edit", "esc clear", "ctrl+g mode", "1-5 tabs", "? help", "q quit"];
       case "launches":
         return ["j/k move", "? help", "q quit"];
       case "settings":
@@ -1423,6 +1472,10 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
           }
       }
       drawFooter(frame, footerKeys());
+      if (confirm !== null) {
+        // A pending y/N question takes every key, even when a text field has the focus.
+        frame.traps.push((key) => keys(key));
+      }
       if (focusRequest !== null) {
         const wanted = focusRequest;
         focusRequest = null;
@@ -1431,7 +1484,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
         } else if (frame.focusables.some((f) => f.id === wanted)) {
           frame.focused = wanted;
         }
-      } else if (view.kind === "list" && !(tab === "prompts" && searching) && tab !== "start") {
+      } else if (view.kind === "list" && !(tab === "prompts" && searching) && !(tab === "start" && startEditing)) {
         frame.focused = ""; // lists take keys directly
       } else if ((view.kind === "form" || view.kind === "review") && (view.form.fields[view.form.focus]?.kind === "choice" || (view.form.mode === "rows" && (view.form.editing ?? -1) < 0))) {
         frame.focused = "";
