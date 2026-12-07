@@ -181,6 +181,15 @@ All launches below are SIMULATED (fake Herdr and fake harnesses from
   archived by the CLI and the web app; version 1 stayed recoverable
   (`versions 1 --json` and the web history link).
 
-Not verified: a real Herdr launch with the new sh runner, a real `update` of
-an installed copy, Node 24 and macOS locally (CI covers ubuntu and macOS with
-Node 24 and 26 once pushed).
+Real Herdr, v0.3.0 installed (2026-12-07): `launch` of a saved multiline
+prompt (single and double quotes, `$HOME`, backticks, backslash) to a
+workspace chosen by id that was not the focused one, with a FAKE harness named
+`claude` (records argv and cwd, then sleeps; not an agent session). Report:
+tab created, command submitted, startup confirmed (exit 0); the harness got
+the exact prompt and the checkout as cwd; focus did not move; the tab was
+closed afterwards. `update --check` reported v0.3.0 up to date. CI passed on
+ubuntu and macOS with Node 24 and 26.
+
+Not verified: `update` replacing an installed copy with a newer release
+(possible only once a release newer than v0.3.0 exists); a launch into a real
+agent harness (deliberately not opened for testing).
