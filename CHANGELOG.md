@@ -2,7 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-12-07
+
+### Breaking Changes
+
+- [**breaking**] Port toolkit core and CLI to TypeScript 
+
+### Bug Fixes
+
+- Shorten skill descriptions for listing budget
+- Wrap long errors, details and the argv line instead of cutting them
+
+### Features
+
+- Terminal UI and local web app over the shared core
 ## [0.2.0] - 2026-12-06
+
+### Chores
+
+- V0.2.0
 
 ### Documentation
 
