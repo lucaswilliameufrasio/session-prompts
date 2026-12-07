@@ -62,7 +62,7 @@ if [ -n "$allow_dirty" ]; then
 fi
 
 # Stage the tracked (and, when dirty, untracked non-ignored) files, add production
-# node_modules (npm ci --omit=dev) and the built web app (web/build), then write a
+# node_modules (npm ci --omit=dev) and the web app built from those sources, then write a
 # deterministic archive.
 stage_root=$(mktemp -d "${TMPDIR:-/tmp}/session-prompts-package.XXXXXXXX")
 trap 'rm -rf -- "$stage_root"' EXIT HUP INT TERM
@@ -88,13 +88,18 @@ if ! (cd "$stage" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --l
   exit 1
 fi
 mkdir -p "$stage/node_modules"
-if [ -d web/build ]; then
-  rm -rf -- "$stage/web/build"
-  mkdir -p "$stage/web"
-  cp -R web/build "$stage/web/build"
-else
-  echo "Warning: web/build is missing (run npm run build:web first); the archive has no web app." >&2
+# Build the web app from the staged (tracked) sources, so the archive never carries a
+# missing or stale web/build from the working tree. No web build, no package.
+rm -rf -- "$stage/web/build"
+if ! (cd "$stage/web" && npm ci --no-audit --no-fund --loglevel=error >/dev/null && npm run build --silent >/dev/null); then
+  echo "Web app build failed; nothing was packaged." >&2
+  exit 1
 fi
+if [ ! -f "$stage/web/build/index.html" ]; then
+  echo "Web app build produced no web/build/index.html; nothing was packaged." >&2
+  exit 1
+fi
+rm -rf -- "$stage/web/node_modules" "$stage/web/.svelte-kit"
 node scripts/make-tarball.ts "$stage" "session-prompts-$tag" "$output/session-prompts-$tag.tar.gz" "$(git log -1 --format=%ct HEAD)"
 
 sed -e "s/@RELEASE_TAG@/$tag/g" -e "s#@RELEASE_REPO@#$repo_slug#g" \

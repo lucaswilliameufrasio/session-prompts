@@ -87,9 +87,10 @@ last step is local.
    ```
 
    Requires a clean tree with `HEAD` tagged `vX.Y.Z` and the code reporting
-   that version; runs the gate again. Build the web app first
-   (`npm run build:web`) so `web/build/` exists; without it the archive has no
-   web app and a warning is printed. Produces
+   that version; runs the gate again. It builds the web app itself from the
+   tracked sources (`npm ci` and `npm run build` in `web/`), so a missing or
+   stale local `web/build/` never reaches the archive; if that build fails,
+   nothing is packaged. Produces
    `session-prompts-vX.Y.Z.tar.gz` (tracked files, production `node_modules`
    from `npm ci --omit=dev`, and `web/build/`; deterministic order, owners and
    timestamps),
