@@ -154,3 +154,33 @@ therefore also requires the exact-prompt argv match.
   ignored), a saved prompt whose reply language changes without a duplicate,
   replacement of a drafted reply line, and a source scan proving no code reads
   the locale.
+
+## TypeScript rewrite, terminal UI and web app (branch feat/typescript-rewrite, 2026-12-06)
+
+All launches below are SIMULATED (fake Herdr and fake harnesses from
+`tests/fakes/`); no real Herdr tab or agent session was opened.
+
+- `sh scripts/check.sh`: shell syntax, `tsc --noEmit` (TypeScript 7.0.2),
+  `--help`, 49 `node:test` tests (toolkit 20, install 6, features 9, TUI 5,
+  web 9) and `svelte-check` (0 errors, 0 warnings).
+- Data parity with v0.2.0: outputs of `list`, `show`, `history`, `next` were
+  byte-identical between the Python v0.2.0 CLI and the TypeScript CLI on a
+  v0.2.0 database; migration adds `prompt_versions` and `project_defaults`;
+  the real database was not written (checksum unchanged).
+- TUI in a real PTY (Python `pty` driver): alternate screen entered and left
+  (terminal restored), list, detail, multiline edit saved as a new version,
+  resize to 64x18 and 40x10 ("Terminal too small"), exit code 0.
+- Web app in Chromium (Playwright 1.65.2) against the built app: create, edit,
+  version compare and restore, archive/unarchive, launch review choosing a
+  non-focused workspace, launch, direct start, failure after tab creation,
+  ambiguous workspace, missing harness, Herdr unavailable with CLI fallback,
+  keyboard-only navigation; screenshots at 1440, 1024 and 390 px reviewed.
+- Cross-interface flow on one temporary database: a multiline prompt saved in
+  the web app (browser) was read by the CLI, edited in the TUI (real PTY),
+  seen edited by the CLI and the web app, archived in the TUI and seen as
+  archived by the CLI and the web app; version 1 stayed recoverable
+  (`versions 1 --json` and the web history link).
+
+Not verified: a real Herdr launch with the new sh runner, a real `update` of
+an installed copy, Node 24 and macOS locally (CI covers ubuntu and macOS with
+Node 24 and 26 once pushed).

@@ -1325,3 +1325,12 @@ export function assertValid(result: PlanResult): LaunchPlan {
   }
   return result.plan;
 }
+
+/** Herdr workspaces for pickers. `error` is set (and the list empty) when Herdr is unavailable. */
+export async function listWorkspaces(): Promise<{ workspaces: Workspace[]; error: string | null }> {
+  try {
+    return { workspaces: await new Herdr().workspaces(), error: null };
+  } catch (error) {
+    return { workspaces: [], error: error instanceof Error ? error.message : String(error) };
+  }
+}

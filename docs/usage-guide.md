@@ -425,6 +425,30 @@ CONFLICT: <task> has several active prompts (#2, #1). Both are kept; archive the
 Compare with `$SP show 1` and `$SP show 2`, then
 `$SP archive <the one you do not want>`. Nothing is archived automatically.
 
+## Terminal UI and web app
+
+Everything above also works from the terminal UI and the web app. They use the
+same database (so `SESSION_PROMPTS_DB` and `--db` apply) and the same
+operations:
+
+```sh
+$SP tui
+$SP web --port 0
+```
+
+Expected for `web`:
+
+```
+session-prompts web: http://127.0.0.1:<port>/
+Press Ctrl+C to stop.
+```
+
+In the TUI, press `?` for every key. In the web app, press `?` for shortcuts
+or `Ctrl+K` for the command palette. A launch from either one shows a review
+first (task, checkout, harness, workspace, command) and opens nothing until you
+submit it. If the web server cannot reach Herdr, it shows the CLI command to
+copy instead.
+
 ## Updating
 
 ```sh

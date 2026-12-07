@@ -28,6 +28,9 @@ Guides:
 | `bin/session-prompts` | CLI entry point (POSIX sh that runs `src/cli/main.ts` with Node.js); works from any directory, also through a symlink |
 | `src/core/` | Core: store, sources, launcher, readiness, and `operations.ts`, the one typed API the CLI, TUI and web app call |
 | `src/cli/` | CLI built on `src/core/operations.ts` |
+| `src/tui/` | Terminal UI (`session-prompts tui`), drawn with [`tui`](https://www.npmjs.com/package/tui) |
+| `src/web/server.ts` | Local web server (`session-prompts web`): serves `web/build` and a JSON API of named core operations |
+| `web/` | Web app source (SvelteKit 3 + Svelte 5, static build); design spec in `docs/design/` |
 | `skills/task-session-prompt/SKILL.md` | Draft one prompt per session from task references |
 | `skills/session-prompts/SKILL.md` | Save, browse, prioritize and launch prompts |
 | `skills/task-delivery/SKILL.md` | Orchestrate a task from specification to evidence |
@@ -41,8 +44,9 @@ Guides:
 ## Runtime
 
 Node.js 24 or newer (the TypeScript sources run directly with Node's built-in
-type stripping; no build step, no Python). SQLite comes from `node:sqlite`, so
-the CLI has no runtime npm dependencies of its own. `bin/session-prompts`
+type stripping; no build step, no Python). SQLite comes from `node:sqlite`; the
+only runtime npm dependency is `tui`, for the terminal UI. The web app is built
+once into static files (`npm run build:web`); releases ship them prebuilt. `bin/session-prompts`
 refuses to start with a clear message when `node` is missing or older than 24.
 Development: `npm ci`, then `sh scripts/check.sh`.
 
@@ -96,9 +100,51 @@ any tracked file: see `defaults` below.
 | `history`, `verify-report <ledger.json>`, `paths` | Launch history, evidence check, locations |
 | `doctor [--json]` | Read-only check: database (path, schema, counts), config, harness binaries, Herdr reachability and workspaces, `gh` presence, stale project defaults |
 | `update [--check] [--version vX.Y.Z] [--repo owner/name]` | Update an installed toolkit (CLI, TUI and web) to the newest release; refused from a Git checkout |
+| `tui` | Interactive terminal UI over the same database and operations |
+| `web [--port N]` | Start the local web app on `127.0.0.1` (default port 4780) and print its URL |
 
 `generate`, `launch` and `start` accept `--dry-run` (validate and print the plan
 and prompt, create nothing), `--focus` and `--confirm-timeout`.
+
+## Terminal UI and web app
+
+Both are views over the same database, configuration and core operations as
+the CLI: a prompt saved in one appears in the others, and launches follow the
+same validation and three-state report. Neither changes tracker status.
+
+```sh
+session-prompts tui                 # from any directory; needs an interactive terminal
+session-prompts web                 # prints http://127.0.0.1:4780/ ; Ctrl+C stops it
+session-prompts web --port 0        # pick a free port
+```
+
+TUI keys (also on screen; `?` shows them all):
+
+| Where | Keys |
+| --- | --- |
+| Everywhere | `1`-`5` Prompts / Ready / Start / Launches / Settings, `?` help, `r` reload, `q` quit |
+| Lists | `j`/`k` or arrows, `g`/`G`, `↵` open |
+| Prompts | `/` search, `p` project filter, `s` active/archived/all, `N` new prompt, `l` review launch, `a` archive/restore (asks `y/N`) |
+| Prompt | `e` edit (prior text kept as a version), `v` versions (`R` restores), `l` launch, `a` archive/restore |
+| Forms | `Tab` next field, `Shift+Enter`/`Ctrl+J` new line, `Ctrl+S` save, `Esc` cancel |
+| Launch review | `j`/`k` rows, `←`/`→` harness or workspace, `e` edit checkout / reply language, `↵` launch |
+| Start | type task refs, `↵` review, `Ctrl+G` start now / generate drafts |
+
+Web keys: `Ctrl/⌘+K` command palette, `?` shortcuts, `/` search, `j`/`k`
+move, `l` review launch, `n` new prompt, `e` edit, `Ctrl/⌘+S` save,
+`Ctrl/⌘+↵` launch from a review.
+
+Nothing opens a session until you submit a review that shows the exact task,
+checkout, harness, Herdr workspace (label and id) and command. The web server
+binds loopback only, accepts writes only from its own page (Origin check plus
+a per-process token), and never launches from a GET. If Herdr is not reachable
+from the server, the web app shows the equivalent `session-prompts launch` /
+`exec` command to copy.
+
+Configuration: `~/.config/session-prompts/config.toml` (`$XDG_CONFIG_HOME`),
+database `~/.local/share/session-prompts/prompts.db` (`$XDG_DATA_HOME`,
+`SESSION_PROMPTS_DB`, `--db`). Per-project defaults are stored in the database,
+editable from `defaults`, the TUI Settings tab or the web Settings page.
 
 **Where launch settings come from.** For `launch`, `start`, `exec` and
 `generate`, each of checkout, harness and workspace is taken from the explicit

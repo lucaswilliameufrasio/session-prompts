@@ -942,6 +942,42 @@ const COMMANDS: Command[] = [
   },
   { name: "paths", help: "show toolkit, database, config and bootstrap paths", positionals: [], options: [], run: cmdPaths },
   {
+    name: "tui",
+    help: "open the interactive terminal UI (same database and operations as the CLI)",
+    positionals: [],
+    options: [{ flag: "--confirm-timeout", dest: "confirm_timeout", kind: "string", help: "seconds to wait for confirmed startup" }],
+    run: async (args: Args, ctx: OpContext) => {
+      const { runTui } = await import("../tui/main.ts");
+      const timeout = args["confirm_timeout"] ? Number(args["confirm_timeout"]) : undefined;
+      return await runTui({ ctx, confirmTimeout: timeout });
+    },
+  },
+  {
+    name: "web",
+    help: "start the local web app (loopback only) and print its URL",
+    positionals: [],
+    options: [
+      { flag: "--port", dest: "port", kind: "string", help: "port to listen on (default 4780; 0 picks a free one)" },
+    ],
+    run: async (args: Args, ctx: OpContext) => {
+      const { startWebServer } = await import("../web/server.ts");
+      const port = args["port"] !== undefined && args["port"] !== null ? Number(args["port"]) : 4780;
+      if (!Number.isInteger(port) || port < 0 || port > 65535) {
+        throw new UsageError(`invalid --port ${String(args["port"])}`);
+      }
+      const server = await startWebServer({ port, db: ctx.db ?? null });
+      process.stdout.write(`session-prompts web: ${server.url}\nPress Ctrl+C to stop.\n`);
+      await new Promise<void>((resolve) => {
+        const stop = () => {
+          void server.close().then(resolve);
+        };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
+      return 0;
+    },
+  },
+  {
     name: "doctor",
     help: "check local prerequisites (read-only)",
     positionals: [],
