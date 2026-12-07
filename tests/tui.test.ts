@@ -33,7 +33,7 @@ function withEnv<T>(env: Record<string, string>, fn: () => Promise<T>): Promise<
   });
 }
 
-function open(f: Fixture, columns = 110, rows = 32): TestApp {
+function open(f: Fixture, columns = 200, rows = 40): TestApp {
   const app = createTestApp({ columns, rows, ...createTuiApp({ ctx: { db: f.db }, onQuit: () => {}, confirmTimeout: 8 }) });
   app.settle();
   return app;
@@ -177,10 +177,10 @@ test("tui: saved launch uses the selected non-focused workspace, harness, checko
       app.press("down"); // -> Workspace
       await pickWorkspace(app, "w2"); // w1 (alpha) is the focused workspace in the fake Herdr
       let text = await waitFor(app, "beta (w2) · not the focused one");
-      assert.ok(/\$ \S*claude /.test(text), text);
+      assert.ok(/\$ \S*claude\b/.test(text), text);
       app.press("up"); // back to Harness
       app.press("right"); // claude -> opencode
-      text = await waitFor(app, /\$ \S*opencode /);
+      text = await waitFor(app, /\$ \S*opencode\b/);
       app.press("down"); // Workspace row: Enter launches from a non-text row
       app.press("enter");
       text = await waitFor(app, /Startup (confirmed|not confirmed|failed)/);
@@ -220,13 +220,13 @@ test("tui: direct start, ambiguous stored workspace, missing harness, failure af
       app.press("enter");
       let text = await waitFor(app, "Review direct start");
       app.press("right"); // Harness: claude; only then is Herdr asked about the stored workspace
-      text = await waitFor(app, /no longer resol/i);
+      text = await waitFor(app, /no\s+longer\s+resol/i);
       assert.equal(f.tabCreates().length, 0);
 
       app.press("down");
       await pickWorkspace(app, "w5");
       text = await waitFor(app, "beta (w5) · not the focused one");
-      assert.ok(!/no longer resol/i.test(text), text);
+      assert.ok(!/no\s+longer\s+resol/i.test(text), text);
 
       // missing harness binary: choose grok (its override points at a missing file)
       app.press("up");
@@ -240,7 +240,7 @@ test("tui: direct start, ambiguous stored workspace, missing harness, failure af
       app.press("up");
       app.press("left");
       app.press("left"); // back to claude
-      await waitFor(app, /\$ \S*claude /);
+      await waitFor(app, /\$ \S*claude\b/);
 
       // startup fails after the tab exists: the tab is shown, no second tab, no relaunch
       process.env["FAKE_HARNESS_EXIT"] = "1";

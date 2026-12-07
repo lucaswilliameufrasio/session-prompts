@@ -158,6 +158,14 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     return text(frame, x, y, truncate(value, width), style, frame.rect);
   }
 
+  /** Draw a long message over as many lines as it needs (errors must never lose their reason). */
+  function para(frame: Frame, x: number, y: number, value: string, style?: StyleInput): number {
+    for (const piece of wrap(value, Math.max(10, frame.rect.columns - x - 1))) {
+      line(frame, x, y++, piece, style);
+    }
+    return y;
+  }
+
   function statusGlyph(frame: Frame, statusValue: string): [string, StyleInput | undefined] {
     switch (statusValue) {
       case "ready":
@@ -790,20 +798,20 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     wsField.choices = listed;
     let y = drawForm(frame, v.form, 3) + 1;
     if (workspacesError) {
-      line(frame, 1, y++, `${g.maybe} Herdr is not available here: ${workspacesError}. Use the CLI fallback: session-prompts show <id> --command`, frame.theme.heading);
+      y = para(frame, 1, y, `${g.maybe} Herdr is not available here: ${workspacesError}. Use the CLI fallback: session-prompts show <id> --command`, frame.theme.heading);
     }
     if (v.busy) {
       line(frame, 1, y++, "Resolving…", frame.theme.muted);
     }
     for (const error of v.errors) {
-      line(frame, 1, y++, `${g.no} ${error.field ? `${error.field}: ` : ""}${error.message}`, frame.theme.destructive);
+      y = para(frame, 1, y, `${g.no} ${error.field ? `${error.field}: ` : ""}${error.message}`, frame.theme.destructive);
     }
     if (v.plan && v.errors.length === 0) {
       const p = v.plan;
       line(frame, 1, y++, `Workspace ${p.workspace ? `${p.workspace.label} (${p.workspace.id})${p.workspace.focused ? "" : " · not the focused one"}` : "-"}   from ${p.workspaceSource}`, frame.theme.muted);
       line(frame, 1, y++, `Checkout from ${p.checkoutSource} · harness from ${p.harnessSource} · reply in ${p.replyLanguage.tag ?? "the person's language"}`, frame.theme.muted);
       const argv = p.argv.map((a, i) => (i === p.argv.length - 1 ? `'<prompt: ${p.prompt.split("\n").length} lines>'` : a.includes(" ") ? `'${a}'` : a)).join(" ");
-      line(frame, 1, y++, `$ ${argv}`, frame.theme.code);
+      y = para(frame, 1, y, `$ ${argv}`, frame.theme.code);
       y++;
       for (const promptLine of p.prompt.split("\n")) {
         if (y >= frame.rect.rows - 3) {
@@ -845,10 +853,10 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     line(frame, 1, y++, `Checkout  ${r.checkout}`);
     line(frame, 1, y++, `Harness   ${r.harness}`);
     if (r.detail) {
-      line(frame, 1, y++, r.detail, r.startup === "confirmed" ? frame.theme.muted : headStyle);
+      y = para(frame, 1, y, r.detail, r.startup === "confirmed" ? frame.theme.muted : headStyle);
     }
     for (const note of r.notes) {
-      line(frame, 1, y++, note, frame.theme.muted);
+      y = para(frame, 1, y, note, frame.theme.muted);
     }
     if (r.startup !== "confirmed" && r.tabCreated) {
       y++;
