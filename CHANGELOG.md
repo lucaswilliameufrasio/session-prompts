@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-12-08
+
+### Bug Fixes
+
+- Build the web app from tracked sources while packaging; fail without it
+- Never trap keys in the Start ref field; alt+1-5 switch tabs anywhere; y/N questions take every key
+- Let bare task refs start with q, r or i in the Start tab
+- Take a paste in the Start tab before the field has the focus
+- Start a Start-tab ref with any single character, emoji included
+
+### Documentation
+
+- Record real Herdr launch check for v0.3.0
 ## [0.3.0] - 2026-12-07
 
 ### Breaking Changes
@@ -12,6 +25,10 @@ All notable changes to this project will be documented in this file.
 
 - Shorten skill descriptions for listing budget
 - Wrap long errors, details and the argv line instead of cutting them
+
+### Chores
+
+- V0.3.0
 
 ### Features
 
