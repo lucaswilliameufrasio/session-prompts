@@ -1,6 +1,6 @@
 {
   "name": "session-prompts",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Save, prioritize and launch task session prompts across repositories.",
   "license": "MIT",
   "private": true,
