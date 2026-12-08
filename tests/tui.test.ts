@@ -268,3 +268,133 @@ test("tui: narrow and tiny terminals stay usable", () =>
       assert.ok(screen(tiny).includes("Terminal too small"));
     });
   }));
+
+/** The header marks the active tab as "▍<n> <Label>". */
+function activeTab(app: TestApp): string {
+  const m = screen(app).split("\n")[0]!.match(/▍(\d) /);
+  return m ? m[1]! : "?";
+}
+
+test("tui: every tab and every view can reach the other tabs with the keyboard only", () =>
+  withFixture(async (f) => {
+    await withEnv(f.env, async () => {
+      seedPrompt(f);
+      const app = open(f);
+
+      // plain digits from every list tab, in every order
+      for (const from of ["1", "2", "3", "4", "5"]) {
+        for (const to of ["1", "2", "3", "4", "5"]) {
+          app.press(from);
+          assert.equal(activeTab(app), from, `pressing ${from}`);
+          app.press(to);
+          assert.equal(activeTab(app), to, `from ${from} to ${to}:\n${screen(app)}`);
+        }
+      }
+
+      // Start: typing goes to the field, Esc leaves it, then digits switch tabs again
+      app.press("3");
+      app.type("gh:owner/app#1");
+      assert.ok(screen(app).includes("gh:owner/app#1"), screen(app));
+      app.press("1"); // inside the field this is text
+      assert.equal(activeTab(app), "3");
+      assert.ok(screen(app).includes("gh:owner/app#11"), screen(app));
+      app.press("escape"); // leave the field, text kept
+      assert.ok(screen(app).includes("gh:owner/app#11"), screen(app));
+      app.press("2");
+      assert.equal(activeTab(app), "2");
+      // alt+digit works even while the field has the focus
+      app.press("3");
+      app.press("enter");
+      app.type("x");
+      app.press("alt+4");
+      assert.equal(activeTab(app), "4", screen(app));
+
+      // Prompts search field: alt+digit leaves it; Esc then a digit also works
+      app.press("1");
+      app.press("/");
+      app.type("fix");
+      app.press("alt+5");
+      assert.equal(activeTab(app), "5");
+      app.press("1");
+      app.press("/");
+      app.type("fix");
+      app.press("escape");
+      app.press("2");
+      assert.equal(activeTab(app), "2", screen(app));
+
+      // detail, versions and help views
+      app.press("1");
+      app.press("enter");
+      await waitFor(app, "Fix login");
+      app.press("4");
+      assert.equal(activeTab(app), "4");
+      app.press("1");
+      app.press("enter");
+      app.press("v");
+      await waitFor(app, "Versions of #");
+      app.press("5");
+      assert.equal(activeTab(app), "5");
+      app.press("?");
+      app.press("x"); // any key closes help
+      app.press("2");
+      assert.equal(activeTab(app), "2");
+
+      // forms: a clean form switches at once; a changed one asks first
+      app.press("1");
+      app.press("N");
+      await waitFor(app, "New prompt");
+      app.press("alt+3");
+      assert.equal(activeTab(app), "3");
+      app.press("1");
+      app.press("N");
+      await waitFor(app, "New prompt");
+      app.type("gh:owner/app#2");
+      app.press("alt+2");
+      assert.ok(screen(app).includes("Discard your changes?"), screen(app));
+      app.press("y");
+      assert.equal(activeTab(app), "2");
+
+      // launch review: Esc goes back, digits work; alt+digit works directly
+      app.press("1");
+      app.press("l");
+      await waitFor(app, "Review launch");
+      app.press("alt+4");
+      assert.equal(activeTab(app), "4");
+      app.press("1");
+      app.press("l");
+      await waitFor(app, "Review launch");
+      app.press("escape");
+      app.press("5");
+      assert.equal(activeTab(app), "5");
+      assert.equal(f.tabCreates().length, 0, "navigation must never launch");
+    });
+  }));
+
+test("tui: a bare ref starting with q, r, i or a non-BMP character is typed, not taken as a shortcut", () =>
+  withFixture(async (f) => {
+    await withEnv(f.env, async () => {
+      for (const ref of ["qbittorrent/qBittorrent#1", "reactjs/react#2", "issues/task.md", "🎮/task.md"]) {
+        let quits = 0;
+        const app = createTestApp({ columns: 200, rows: 40, ...createTuiApp({ ctx: { db: f.db }, onQuit: () => { quits += 1; }, confirmTimeout: 8 }) });
+        app.press("3");
+        app.type(ref);
+        assert.equal(quits, 0, `typing ${ref} must not quit`);
+        assert.equal(activeTab(app), "3", screen(app));
+        assert.ok(screen(app).includes(ref), `${ref}:\n${screen(app)}`);
+        assert.ok(!screen(app).includes("Reloaded."), screen(app));
+      }
+    });
+  }));
+
+test("tui: pasting a ref in the Start tab without entering the field keeps it whole", () =>
+  withFixture(async (f) => {
+    await withEnv(f.env, async () => {
+      const app = open(f);
+      app.press("3");
+      app.input("\x1b[200~reactjs/react#3\x1b[201~");
+      assert.equal(activeTab(app), "3", screen(app));
+      assert.ok(screen(app).includes("reactjs/react#3"), screen(app));
+      app.type("4");
+      assert.ok(screen(app).includes("reactjs/react#34"), "the field keeps the focus after a paste:\n" + screen(app));
+    });
+  }));
