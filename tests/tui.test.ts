@@ -370,10 +370,10 @@ test("tui: every tab and every view can reach the other tabs with the keyboard o
     });
   }));
 
-test("tui: a bare ref starting with q, r or i is typed, not taken as a shortcut", () =>
+test("tui: a bare ref starting with q, r, i or a non-BMP character is typed, not taken as a shortcut", () =>
   withFixture(async (f) => {
     await withEnv(f.env, async () => {
-      for (const ref of ["qbittorrent/qBittorrent#1", "reactjs/react#2", "issues/task.md"]) {
+      for (const ref of ["qbittorrent/qBittorrent#1", "reactjs/react#2", "issues/task.md", "🎮/task.md"]) {
         let quits = 0;
         const app = createTestApp({ columns: 200, rows: 40, ...createTuiApp({ ctx: { db: f.db }, onQuit: () => { quits += 1; }, confirmTimeout: 8 }) });
         app.press("3");

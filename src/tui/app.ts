@@ -1360,7 +1360,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
         return true;
       }
       // Any other printable key starts typing a ref.
-      if (key.text && key.text.length === 1 && !key.ctrl && !key.alt && key.text >= " ") {
+      if (key.text && [...key.text].length === 1 && !key.ctrl && !key.alt && key.text >= " ") {
         startRef += key.text;
         startEditing = true;
         return true;
