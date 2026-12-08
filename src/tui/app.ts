@@ -1348,6 +1348,12 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
         startRef = "";
         return true;
       }
+      // A paste outside the field goes into it whole, as the field itself would take it.
+      if (key.name === "paste" && key.text) {
+        startRef += key.text.replace(/\r\n|\r|\n|\t/g, " ");
+        startEditing = true;
+        return true;
+      }
       // Only digits (tabs) and ? (help) stay shortcuts here: letters such as q, r or i
       // can begin a bare ref (owner/repo#N, path/task.md), so they start typing instead.
       if (key.text !== undefined && (TABS.some((t) => t.key === key.text) || key.text === "?") && globalKeys(key)) {

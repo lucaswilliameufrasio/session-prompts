@@ -385,3 +385,16 @@ test("tui: a bare ref starting with q, r or i is typed, not taken as a shortcut"
       }
     });
   }));
+
+test("tui: pasting a ref in the Start tab without entering the field keeps it whole", () =>
+  withFixture(async (f) => {
+    await withEnv(f.env, async () => {
+      const app = open(f);
+      app.press("3");
+      app.input("\x1b[200~reactjs/react#3\x1b[201~");
+      assert.equal(activeTab(app), "3", screen(app));
+      assert.ok(screen(app).includes("reactjs/react#3"), screen(app));
+      app.type("4");
+      assert.ok(screen(app).includes("reactjs/react#34"), "the field keeps the focus after a paste:\n" + screen(app));
+    });
+  }));
