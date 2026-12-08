@@ -304,7 +304,7 @@ test("tui: every tab and every view can reach the other tabs with the keyboard o
       assert.equal(activeTab(app), "2");
       // alt+digit works even while the field has the focus
       app.press("3");
-      app.press("i");
+      app.press("enter");
       app.type("x");
       app.press("alt+4");
       assert.equal(activeTab(app), "4", screen(app));
@@ -367,5 +367,21 @@ test("tui: every tab and every view can reach the other tabs with the keyboard o
       app.press("5");
       assert.equal(activeTab(app), "5");
       assert.equal(f.tabCreates().length, 0, "navigation must never launch");
+    });
+  }));
+
+test("tui: a bare ref starting with q, r or i is typed, not taken as a shortcut", () =>
+  withFixture(async (f) => {
+    await withEnv(f.env, async () => {
+      for (const ref of ["qbittorrent/qBittorrent#1", "reactjs/react#2", "issues/task.md"]) {
+        let quits = 0;
+        const app = createTestApp({ columns: 200, rows: 40, ...createTuiApp({ ctx: { db: f.db }, onQuit: () => { quits += 1; }, confirmTimeout: 8 }) });
+        app.press("3");
+        app.type(ref);
+        assert.equal(quits, 0, `typing ${ref} must not quit`);
+        assert.equal(activeTab(app), "3", screen(app));
+        assert.ok(screen(app).includes(ref), `${ref}:\n${screen(app)}`);
+        assert.ok(!screen(app).includes("Reloaded."), screen(app));
+      }
     });
   }));

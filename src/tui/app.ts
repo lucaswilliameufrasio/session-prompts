@@ -942,7 +942,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     if (startEditing) {
       focusRequest ??= "start-ref/field";
     }
-    line(frame, 1, 7, startEditing ? "↵ reviews the exact task, checkout, harness and workspace before anything opens. Esc leaves the field." : "Type a task ref (or ↵ / i to edit the field). 1-5 switch tabs.", frame.theme.muted);
+    line(frame, 1, 7, startEditing ? "↵ reviews the exact task, checkout, harness and workspace before anything opens. Esc leaves the field." : "Type a task ref (↵ edits first when it starts with a digit or ?). 1-5 switch tabs, ctrl+c quits.", frame.theme.muted);
   }
 
   function submitStart(): void {
@@ -1009,7 +1009,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
       "            Prompt text: shift+enter or ctrl+j new line; paste keeps lines",
       "Review      tab move   ←/→ harness/workspace   ↵ launch (only when no problems)   esc cancel",
       "Ready       ↵ open prompt or start a task without one   n start   N new prompt for the task",
-      "Start       type refs (↵/i edit, esc leaves the field), ↵ review   ctrl+g start now / generate drafts",
+      "Start       type refs (↵ edit, esc leaves the field), ↵ review   ctrl+g start now / generate drafts",
       "Settings    ↵ edit defaults   u unset all (asks y/N)",
       "",
       "Nothing opens a session until you press ↵ on a review with no problems.",
@@ -1340,7 +1340,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
         }
         return false;
       }
-      if (matchesShortcut(key, "enter") || key.text === "i") {
+      if (matchesShortcut(key, "enter")) {
         startEditing = true;
         return true;
       }
@@ -1348,7 +1348,9 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
         startRef = "";
         return true;
       }
-      if (globalKeys(key)) {
+      // Only digits (tabs) and ? (help) stay shortcuts here: letters such as q, r or i
+      // can begin a bare ref (owner/repo#N, path/task.md), so they start typing instead.
+      if (key.text !== undefined && (TABS.some((t) => t.key === key.text) || key.text === "?") && globalKeys(key)) {
         return true;
       }
       // Any other printable key starts typing a ref.
@@ -1413,7 +1415,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
       case "ready":
         return ["j/k move", "↵ open/start", "n start", "N new prompt", "? help", "q quit"];
       case "start":
-        return startEditing ? ["↵ review", "esc leave field", "alt+1-5 tabs", "ctrl+g mode"] : ["type ref", "↵/i edit", "esc clear", "ctrl+g mode", "1-5 tabs", "? help", "q quit"];
+        return startEditing ? ["↵ review", "esc leave field", "alt+1-5 tabs", "ctrl+g mode"] : ["type ref", "↵ edit", "esc clear", "ctrl+g mode", "1-5 tabs", "? help", "ctrl+c quit"];
       case "launches":
         return ["j/k move", "? help", "q quit"];
       case "settings":
