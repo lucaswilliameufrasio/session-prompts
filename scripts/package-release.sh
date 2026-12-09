@@ -91,7 +91,7 @@ mkdir -p "$stage/node_modules"
 # Build the web app from the staged (tracked) sources, so the archive never carries a
 # missing or stale web/build from the working tree. No web build, no package.
 rm -rf -- "$stage/web/build"
-if ! (cd "$stage/web" && npm ci --no-audit --no-fund --loglevel=error >/dev/null && npm run build --silent >/dev/null); then
+if ! (cd "$stage/web" && npm ci --include=dev --no-audit --no-fund --loglevel=error >/dev/null && npm run build --silent >/dev/null); then
   echo "Web app build failed; nothing was packaged." >&2
   exit 1
 fi

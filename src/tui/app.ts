@@ -759,8 +759,15 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     say("Launching… waiting for startup confirmation.");
     const done = (report: LaunchReport) => {
       refresh();
-      message = null;
-      view = { kind: "result", report, plan, back: current.back };
+      // A pessoa pode trocar de tela (e editar outro formulário) enquanto a
+      // confirmação está pendente: nesse caso, guarde o resultado sem
+      // substituir a tela atual.
+      if (view === current) {
+        message = null;
+        view = { kind: "result", report, plan, back: current.back };
+      } else {
+        say(`Launch #${report.launchId} finished: startup ${report.startup}. See Launches (4).`, report.startup !== "confirmed");
+      }
       redraw();
     };
     const failed = (error: unknown) => {
@@ -1129,7 +1136,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     // Alt+1..5 switch tabs from anywhere, even while a text field has the focus.
     const altTab = key.alt && !key.ctrl ? TABS.find((t) => key.text === t.key || key.name === t.key) : undefined;
     if (altTab) {
-      if ((v.kind === "form" && v.form.dirty) || (v.kind === "review" && (v.form.editing ?? -1) >= 0)) {
+      if ((v.kind === "form" && v.form.dirty) || (v.kind === "review" && (v.form.dirty || (v.form.editing ?? -1) >= 0))) {
         ask("Discard your changes?", () => goTab(altTab.id));
       } else {
         goTab(altTab.id);
