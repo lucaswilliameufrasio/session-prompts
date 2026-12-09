@@ -178,7 +178,10 @@ test("package release and offline remote installer", () =>
   withInstall((f) => {
     const outDir = path.join(f.tmp, "release");
     const tag = `v${VERSION}`;
-    f.sh(PACKAGE, [tag, outDir, "--allow-dirty"], { env: { SESSION_PROMPTS_PACKAGE_SKIP_CHECK: "1" }, cwd: f.tmp });
+    f.sh(PACKAGE, [tag, outDir, "--allow-dirty"], {
+      env: { SESSION_PROMPTS_PACKAGE_SKIP_CHECK: "1", NODE_ENV: "production" },
+      cwd: f.tmp,
+    });
     const archive = path.join(outDir, `session-prompts-${tag}.tar.gz`);
     for (const name of ["SHA256SUMS", "session-prompts-installer.sh", "RELEASE-NOTES.md", "COMMIT", "LOCAL-ONLY"]) {
       assert.ok(fs.statSync(path.join(outDir, name)).isFile(), name);
