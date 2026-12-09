@@ -199,6 +199,37 @@ test("tui: saved launch uses the selected non-focused workspace, harness, checko
     });
   }));
 
+test("tui: a tab switch during launch keeps the current screen", () =>
+  withFixture(async (f) => {
+    await withEnv(f.env, async () => {
+      seedPrompt(f);
+      const app = open(f);
+      app.press("l");
+      await waitFor(app, "Review launch");
+      app.press("right"); // Harness: claude
+      app.press("down"); // -> Workspace
+      await pickWorkspace(app, "w2");
+      app.press("up"); // Harness
+      app.press("down"); // Workspace row: Enter launches
+      app.press("enter");
+      // The confirmation is still pending: leave the review (accepting that the
+      // review choices are discarded) and open another form.
+      app.press("alt+1");
+      assert.ok(screen(app).includes("Discard your changes?"), screen(app));
+      app.press("y");
+      assert.equal(activeTab(app), "1", screen(app));
+      app.press("N");
+      await waitFor(app, "New prompt");
+      app.type("draft in progress");
+      const text = await waitFor(app, /finished: startup confirmed/i);
+      assert.equal(activeTab(app), "1", text);
+      // The pending launch must not replace the form the person is editing.
+      assert.ok(text.includes("New prompt"), text);
+      assert.ok(text.includes("draft in progress"), text);
+      assert.equal(f.tabCreates().length, 1);
+    });
+  }));
+
 test("tui: leaving a review with changed choices asks before discarding them", () =>
   withFixture(async (f) => {
     await withEnv(f.env, async () => {
