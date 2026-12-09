@@ -199,6 +199,26 @@ test("tui: saved launch uses the selected non-focused workspace, harness, checko
     });
   }));
 
+test("tui: leaving a review with changed choices asks before discarding them", () =>
+  withFixture(async (f) => {
+    await withEnv(f.env, async () => {
+      seedPrompt(f);
+      const app = open(f);
+      app.press("l");
+      await waitFor(app, "Review launch");
+      app.press("right"); // changes the harness choice, finishing the edit
+      app.press("alt+4");
+      assert.ok(screen(app).includes("Discard your changes?"), screen(app));
+      assert.equal(activeTab(app), "1", screen(app));
+      app.press("n");
+      await waitFor(app, "Review launch");
+      app.press("alt+4");
+      assert.ok(screen(app).includes("Discard your changes?"), screen(app));
+      app.press("y");
+      assert.equal(activeTab(app), "4");
+    });
+  }));
+
 test("tui: direct start, ambiguous stored workspace, missing harness, failure after tab creation", () =>
   withFixture(async (f) => {
     const taskFile = path.join(f.repoA, "tasks", "T-3.md");

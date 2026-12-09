@@ -1129,7 +1129,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     // Alt+1..5 switch tabs from anywhere, even while a text field has the focus.
     const altTab = key.alt && !key.ctrl ? TABS.find((t) => key.text === t.key || key.name === t.key) : undefined;
     if (altTab) {
-      if ((v.kind === "form" && v.form.dirty) || (v.kind === "review" && (v.form.editing ?? -1) >= 0)) {
+      if ((v.kind === "form" && v.form.dirty) || (v.kind === "review" && (v.form.dirty || (v.form.editing ?? -1) >= 0))) {
         ask("Discard your changes?", () => goTab(altTab.id));
       } else {
         goTab(altTab.id);
