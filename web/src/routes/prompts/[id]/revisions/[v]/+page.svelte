@@ -9,6 +9,7 @@
   import { lineDiff } from "#lib/diff.ts"
   import { absTime, ago } from "#lib/format.ts"
   import { useShortcut } from "#lib/keyboard/registry.svelte.ts"
+  import { ui } from "#lib/state.svelte.ts"
   import { bump, toast } from "#lib/state.svelte.ts"
   import type { EditResult, VersionList } from "#lib/types.ts"
 
@@ -48,7 +49,12 @@
     }
   }
 
-  useShortcut("escape", () => void goto(`/prompts/${id}`))
+  useShortcut("escape", () => {
+    if (ui.overlay !== "none") {
+      return false
+    }
+    void goto(`/prompts/${id}`)
+  })
 </script>
 
 <article class="page">
