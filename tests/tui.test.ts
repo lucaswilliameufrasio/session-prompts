@@ -65,13 +65,14 @@ function seedPrompt(f: Fixture, body = "First line\n  indented 'quoted' $HOME\nl
 
 /** With the focus on the review's Workspace row, pick the workspace with this id. */
 async function pickWorkspace(app: TestApp, id: string): Promise<void> {
-  await waitFor(app, "Workspace");
-  for (let i = 0; i < 8; i++) {
+  // The choices come from Herdr asynchronously; arrows pressed before they are drawn are lost.
+  await waitFor(app, new RegExp(`Workspace .*\\(${id}\\)`));
+  for (let i = 0; i < 12; i++) {
     if (new RegExp(`‹[^›]*\\(${id}\\)`).test(screen(app))) {
       return;
     }
     app.press("right");
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await new Promise((resolve) => setTimeout(resolve, 60));
   }
   assert.fail(`could not select workspace ${id}:\n${screen(app)}`);
 }
