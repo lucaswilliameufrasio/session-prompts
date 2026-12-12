@@ -65,15 +65,24 @@ function seedPrompt(f: Fixture, body = "First line\n  indented 'quoted' $HOME\nl
 
 /** With the focus on the review's Workspace row, pick the workspace with this id. */
 async function pickWorkspace(app: TestApp, id: string): Promise<void> {
-  await waitFor(app, "Workspace");
-  for (let i = 0; i < 8; i++) {
-    if (new RegExp(`‹[^›]*\\(${id}\\)`).test(screen(app))) {
-      return;
+  // Herdr fills the choices after the review opens. Left/right before that
+  // list is drawn is consumed and changes nothing.
+  const listed = new RegExp(`Workspace .*\\(${id}\\)`);
+  const selected = new RegExp(`‹[^›]*\\(${id}\\)`);
+  // The plan row is the Workspace line that names where the value came from
+  // (" from "). Enter while that plan is still resolving does not launch.
+  const settled = new RegExp(`Workspace [^\\n]*\\(${id}\\)[^\\n]* from `);
+  await waitFor(app, listed);
+  for (let i = 0; i < 12; i++) {
+    if (selected.test(screen(app))) {
+      break;
     }
     app.press("right");
-    await new Promise((resolve) => setTimeout(resolve, 30));
   }
-  assert.fail(`could not select workspace ${id}:\n${screen(app)}`);
+  if (!selected.test(screen(app))) {
+    assert.fail(`could not select workspace ${id}:\n${screen(app)}`);
+  }
+  await waitFor(app, settled);
 }
 
 test("tui: list, search, project filter, detail, multiline edit with history, archive/restore", () =>

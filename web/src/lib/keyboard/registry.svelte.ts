@@ -183,6 +183,10 @@ export function dispatchKey(e: KeyboardEvent): void {
     }
     if (runShortcut(def.id)) {
       e.preventDefault()
+    } else if (combo === "escape" && typing && e.target instanceof HTMLElement && !e.target.closest("dialog, [role=dialog]")) {
+      // Nothing used this Escape: leave the field, so the page shortcuts work again.
+      e.target.blur()
+      e.preventDefault()
     }
     return
   }

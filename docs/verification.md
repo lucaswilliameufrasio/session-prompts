@@ -193,3 +193,16 @@ ubuntu and macOS with Node 24 and 26.
 Not verified: `update` replacing an installed copy with a newer release
 (possible only once a release newer than v0.3.0 exists); a launch into a real
 agent harness (deliberately not opened for testing).
+
+## Keyboard traps (2026-12-10, after a report that the TUI Start tab trapped keys)
+
+- TUI: new test `every tab and every view can reach the other tabs with the
+  keyboard only` (all 25 tab-to-tab moves; Start field; search; detail;
+  versions; help; clean and changed forms; launch review). Real PTY: Esc leaves
+  the Start field, digits switch tabs again, Alt+4 switches from inside the
+  field, terminal restored.
+- Web, Chromium (Playwright): exploratory pass over 10 pages and every visible
+  text field (40): typing `g l` in a field never navigates; Escape leaves the
+  field and `g s` then navigates; Tab never traps focus; Ctrl+K and `?` open
+  and Escape closes them. 0 problems after the fixes. Console shows only the
+  expected 422 plan errors (no Herdr in that run).
