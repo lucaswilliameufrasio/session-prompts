@@ -293,8 +293,8 @@ export function validateBody(body: unknown, schema: Schema): Record<string, unkn
         if ((value as string[]).length > (spec.max ?? 100)) {
           bad(`a list of at most ${spec.max ?? 100} items`);
         }
-        if (spec.kind === "fields" && (value as string[]).some((v) => !["checkout", "harness", "workspace"].includes(v))) {
-          bad("a list of checkout, harness, workspace");
+        if (spec.kind === "fields" && (value as string[]).some((v) => !["checkout", "harness", "workspace", "model"].includes(v))) {
+          bad("a list of checkout, harness, model, workspace");
         }
         break;
       }
@@ -349,6 +349,7 @@ export function planDigest(plan: LaunchPlan): string {
     title: plan.title,
     checkout: plan.checkout,
     harness: plan.harness.name,
+    model: plan.model,
     binary: plan.harness.binary,
     workspace: plan.workspace?.id ?? null,
     endpoint: plan.endpoint,
@@ -362,6 +363,7 @@ interface FallbackInput {
   promptId?: number | null;
   taskRef?: string | null;
   harness?: string | null;
+  model?: string | null;
   workspace?: string | null;
   checkout?: string | null;
   endpoint?: string | null;
@@ -375,16 +377,17 @@ export function fallbackCommands(input: FallbackInput): string[] {
   const w = input.workspace ? shQuote(input.workspace) : "<workspace-id-or-label>";
   const reply = input.replyLanguage ? ` --reply-language ${shQuote(input.replyLanguage)}` : "";
   const cwd = input.checkout ? ` --cwd ${shQuote(input.checkout)}` : "";
+  const model = input.model ? ` --model ${shQuote(input.model)}` : "";
   if (input.promptId !== undefined && input.promptId !== null) {
     return [
-      `session-prompts launch ${input.promptId} --harness ${h} --workspace ${w}${cwd}${reply}`,
-      `session-prompts exec ${input.promptId} --harness ${h}${reply}`,
+      `session-prompts launch ${input.promptId} --harness ${h}${model} --workspace ${w}${cwd}${reply}`,
+      `session-prompts exec ${input.promptId} --harness ${h}${model}${reply}`,
     ];
   }
   if (input.taskRef) {
     const endpoint = input.endpoint ? ` --endpoint ${shQuote(input.endpoint)}` : "";
     const tracker = input.trackerUpdates ? " --tracker-updates" : "";
-    return [`session-prompts start ${shQuote(input.taskRef)} --harness ${h} --workspace ${w}${cwd || " --cwd <checkout>"}${endpoint}${tracker}${reply}`];
+    return [`session-prompts start ${shQuote(input.taskRef)} --harness ${h}${model} --workspace ${w}${cwd || " --cwd <checkout>"}${endpoint}${tracker}${reply}`];
   }
   return [];
 }
@@ -409,6 +412,7 @@ interface Route {
 const LAUNCH_FIELDS: Schema = {
   promptId: { kind: "int" },
   harness: { kind: "string", max: 64 },
+  model: { kind: "string", max: 200 },
   workspace: { kind: "string", max: 256 },
   checkout: { kind: "string" },
   replyLanguage: { kind: "string", max: 64 },
@@ -416,6 +420,7 @@ const LAUNCH_FIELDS: Schema = {
 const START_FIELDS: Schema = {
   taskRef: { kind: "string", required: true },
   harness: { kind: "string", max: 64 },
+  model: { kind: "string", max: 200 },
   workspace: { kind: "string", max: 256 },
   checkout: { kind: "string" },
   endpoint: { kind: "string", max: 32 },
@@ -427,6 +432,7 @@ const START_FIELDS: Schema = {
 const GENERATE_FIELDS: Schema = {
   taskRefs: { kind: "strings", required: true, max: 50 },
   harness: { kind: "string", max: 64 },
+  model: { kind: "string", max: 200 },
   workspace: { kind: "string", max: 256 },
   cwd: { kind: "string" },
   endpoint: { kind: "string", max: 32 },
@@ -439,6 +445,7 @@ type Kind = "launch" | "start";
 function planInput(kind: Kind, b: Record<string, unknown>): ops.LaunchPlanInput {
   const input: ops.LaunchPlanInput = {
     harness: str(b["harness"]),
+    model: str(b["model"]),
     workspace: str(b["workspace"]),
     checkout: str(b["checkout"]),
     replyLanguage: str(b["replyLanguage"]),
@@ -463,6 +470,7 @@ function fallbackFor(input: ops.LaunchPlanInput): string[] {
     promptId: input.promptId ?? null,
     taskRef: input.taskRef ?? null,
     harness: input.harness ?? null,
+    model: input.model ?? null,
     workspace: input.workspace ?? null,
     checkout: input.checkout ?? null,
     endpoint: input.endpoint ?? null,
@@ -600,15 +608,16 @@ function routes(): Route[] {
         project: { kind: "string", required: true },
         checkout: { kind: "string" },
         harness: { kind: "string", max: 64 },
+        model: { kind: "string", max: 200 },
         workspace: { kind: "string", max: 256 },
       });
       return [
         200,
-        await ops.setDefaults(str(b["project"]) as string, { checkout: str(b["checkout"]), harness: str(b["harness"]), workspace: str(b["workspace"]) }, c.op),
+        await ops.setDefaults(str(b["project"]) as string, { checkout: str(b["checkout"]), harness: str(b["harness"]), model: str(b["model"]), workspace: str(b["workspace"]) }, c.op),
       ];
     }),
     r("POST", "/defaults/unset", async (c) => {
-      const b = validateBody(await c.body(), { project: { kind: "string", required: true }, fields: { kind: "fields", max: 3 } });
+      const b = validateBody(await c.body(), { project: { kind: "string", required: true }, fields: { kind: "fields", max: 4 } });
       return [200, { defaults: ops.unsetDefaults(str(b["project"]) as string, (b["fields"] as ops.DefaultsField[] | undefined) ?? null, c.op) }];
     }),
     r("POST", "/plan", async (c) => {
@@ -665,6 +674,7 @@ function generateInput(b: Record<string, unknown>): ops.GeneratePlanInput {
   return {
     taskRefs: (b["taskRefs"] as string[]).map((s) => s.trim()).filter((s) => s !== ""),
     harness: str(b["harness"]),
+    model: str(b["model"]),
     workspace: str(b["workspace"]),
     cwd: str(b["cwd"]),
     endpoint: str(b["endpoint"]),

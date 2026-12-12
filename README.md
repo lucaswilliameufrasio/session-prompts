@@ -87,16 +87,16 @@ any tracked file: see `defaults` below.
 | `archive <id>...`, `unarchive <id>...` | Retire/restore prompts; never touches the tracker |
 | `conflicts` | Tasks with several active prompts; resolved only by archiving the one you do not keep |
 | `projects` | Projects with prompts, cached tasks or defaults |
-| `defaults list\|set\|unset` | Per-project defaults: `defaults set <task-ref-or-project-key> [--checkout P] [--harness H] [--workspace W]`, `defaults unset <key> [--field F]` |
+| `defaults list\|set\|unset` | Per-project defaults: `defaults set <task-ref-or-project-key> [--checkout P] [--harness H [--model ID]] [--workspace W]`, `defaults unset <key> [--field F]` (the saved model only applies to its own harness) |
 | `set-checkout <id> <path>` | Record the checkout of a saved prompt |
 | `set-reply-language <id> <tag\|none>` | Record the language a session uses with the person (metadata, not deduplicated text) |
 | `sync <ref\|dir\|gh:owner/repo>...` | Read task status from sources into a local cache |
 | `record <ref> --status ... --brief <file>` | Manual path for trackers without an integration |
 | `next` | Ready work by priority, blockers, ready tasks without prompts, data age; unknown status is never ready |
-| `generate <ref>... --harness --workspace` | Open a session that drafts prompts for review (saves nothing) |
-| `launch <id> --harness --workspace` | Open a saved prompt in a fresh Herdr tab |
-| `start <ref> --cwd --harness --workspace [--endpoint]` | Open a fresh delivery session without a saved prompt |
-| `exec <id> --harness` | Run a saved prompt in the current terminal, no Herdr |
+| `generate <ref>... --harness [--model ID] --workspace` | Open a session that drafts prompts for review (saves nothing) |
+| `launch <id> --harness [--model ID] --workspace` | Open a saved prompt in a fresh Herdr tab |
+| `start <ref> --cwd --harness [--model ID] --workspace [--endpoint]` | Open a fresh delivery session without a saved prompt |
+| `exec <id> --harness [--model ID]` | Run a saved prompt in the current terminal, no Herdr |
 | `history`, `verify-report <ledger.json>`, `paths` | Launch history, evidence check, locations |
 | `doctor [--json]` | Read-only check: database (path, schema, counts), config, harness binaries, Herdr reachability and workspaces, `gh` presence, stale project defaults |
 | `update [--check] [--version vX.Y.Z] [--repo owner/name]` | Update an installed toolkit (CLI, TUI and web) to the newest release; refused from a Git checkout |
@@ -127,7 +127,7 @@ TUI keys (also on screen; `?` shows them all):
 | Prompts | `/` search, `p` project filter, `s` active/archived/all, `N` new prompt, `l` review launch, `a` archive/restore (asks `y/N`) |
 | Prompt | `e` edit (prior text kept as a version), `v` versions (`R` restores), `l` launch, `a` archive/restore |
 | Forms | `Tab` next field, `Shift+Enter`/`Ctrl+J` new line, `Ctrl+S` save, `Esc` cancel |
-| Launch review | `j`/`k` rows, `←`/`→` harness or workspace, `e` edit checkout / reply language, `↵` launch |
+| Launch review | `j`/`k` rows, `←`/`→` harness or workspace, `e` edit checkout / reply language / model, `↵` launch |
 | Start | type task refs, `↵` review, `Ctrl+G` start now / generate drafts |
 
 Web keys: `Ctrl/⌘+K` command palette, `?` shortcuts, `/` search, `j`/`k`
@@ -209,10 +209,18 @@ Harnesses (`--harness`) and their documented interactive entry points:
 
 | `--harness` | Command | Herdr agent |
 | --- | --- | --- |
-| `claude` | `claude [--name <title>] <prompt>` | `claude` |
+| `claude` | `claude [--model <id>] [--name <title>] <prompt>` | `claude` |
 | `opencode` | `opencode <checkout> --prompt <prompt>` | `opencode` |
-| `grok` | `grok <prompt>` | `grok` |
-| `antigravity` (alias `agy`) | `agy --prompt-interactive <prompt>` | `agy` |
+| `grok` | `grok [--model <id>] <prompt>` | `grok` |
+| `antigravity` (alias `agy`) | `agy [--model <id>] --prompt-interactive <prompt>` | `agy` |
+
+`--model <id>` picks the model of one session (`start`, `launch`, `exec`, `generate`; the review panels of the TUI and
+web app have a Model field, and `Settings` / the TUI defaults form save one per project). The id is passed unchanged to
+the harness's own `--model` (`agy models` and `grok models` list ids). It is launch metadata: it is recorded in the
+launch history (`history`, `show`, `history --json`) and never changes the saved prompt text or its deduplication.
+`opencode` has no model flag in its interactive mode (only the non-interactive `opencode run -m` has one), so
+`--model` with it is refused with exit `2` and nothing is created. A project's saved model only applies when the
+launch uses the harness it was saved with. `--dry-run` shows the exact command (`exec --dry-run` prints the argv).
 
 Exit codes: `0` ok/confirmed, `2` validation error (nothing created),
 `3` `verify-report --strict` not accepted, `4` startup uncertain, `5` failed

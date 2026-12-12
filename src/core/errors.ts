@@ -16,6 +16,8 @@ export type ErrorCode =
   | "harness_required"
   | "harness_unsupported"
   | "harness_missing"
+  | "model_invalid"
+  | "model_unsupported"
   | "checkout_missing"
   | "checkout_invalid"
   | "workspace_required"

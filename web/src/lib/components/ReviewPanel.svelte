@@ -25,6 +25,7 @@
 
   // Overrides chosen here (empty = use what the server resolves from defaults).
   let harness = $state("")
+  let model = $state("")
   let workspace = $state("")
   let checkout = $state("")
   let reply = $state("")
@@ -49,6 +50,7 @@
 
   $effect.pre(() => {
     harness = input.harness ?? ""
+    model = input.model ?? ""
     workspace = input.workspace ?? ""
     checkout = input.checkout ?? ""
     reply = input.replyLanguage ?? ""
@@ -66,6 +68,7 @@
       if (input.title) b["title"] = input.title
     }
     if (harness) b["harness"] = harness
+    if (model.trim()) b["model"] = model.trim()
     if (workspace) b["workspace"] = workspace
     if (checkout.trim()) b["checkout"] = checkout.trim()
     if (reply.trim()) b["replyLanguage"] = reply.trim()
@@ -103,7 +106,7 @@
 
   let timer: ReturnType<typeof setTimeout> | undefined
   $effect(() => {
-    void [harness, workspace, endpoint, tracker]
+    void [harness, workspace, endpoint, tracker]  // model is applied on change, like the checkout
     clearTimeout(timer)
     timer = setTimeout(() => void resolve(), 60)
   })
@@ -117,10 +120,11 @@
     }).catch(() => {})
   })
 
-  function errorFor(field: "harness" | "workspace" | "checkout" | "replyLanguage" | "endpoint"): ApiErrorBody[] {
+  function errorFor(field: "harness" | "model" | "workspace" | "checkout" | "replyLanguage" | "endpoint"): ApiErrorBody[] {
     return errors.filter((e) => {
       if (e.field === field) return true
       if (field === "harness") return e.code.startsWith("harness_")
+      if (field === "model") return e.code.startsWith("model_")
       if (field === "workspace") return e.code.startsWith("workspace_") || e.code.startsWith("herdr_")
       if (field === "checkout") return e.code.startsWith("checkout_")
       if (field === "replyLanguage") return e.code === "invalid_reply_language"
@@ -128,7 +132,7 @@
       return false
     })
   }
-  const general = $derived(errors.filter((e) => !["harness", "workspace", "checkout", "replyLanguage", "endpoint"].some((f) => errorFor(f as "harness").includes(e))))
+  const general = $derived(errors.filter((e) => !["harness", "model", "workspace", "checkout", "replyLanguage", "endpoint"].some((f) => errorFor(f as "harness").includes(e))))
 
   const taskKey = $derived(plan?.taskKeys[0] ?? null)
   const facts = $derived(taskKey ? taskIndex(ui.health.next).get(taskKey) : undefined)
@@ -254,6 +258,15 @@
       </span>
     </dd>
 
+    <dt><label for="rv-model">Model</label></dt>
+    <dd class="col">
+      <input id="rv-model" class="input mono" bind:value={model} onchange={() => void resolve()} disabled={launching} placeholder={plan?.model ?? "harness default"} spellcheck="false" aria-invalid={errorFor("model").length > 0} aria-describedby="rv-model-msg" />
+      <span id="rv-model-msg">
+        {#each errorFor("model") as e (e.message)}<span class="helper error-text"><span aria-hidden="true">✕</span> {e.message}</span>{/each}
+        {#if plan && errorFor("model").length === 0}<span class="helper">{plan.model ? `--model ${plan.model} · ${sourceLabel(plan.modelSource)}` : "the harness picks its own model"} · not available for opencode</span>{/if}
+      </span>
+    </dd>
+
     <dt><label for="rv-workspace">Workspace</label></dt>
     <dd class="col">
       <WorkspacePicker id="rv-workspace" bind:value={() => workspace || plan?.workspace?.id || "", (v) => (workspace = v)} invalid={errorFor("workspace").length > 0} describedby="rv-ws-msg" disabled={launching} />
@@ -316,6 +329,7 @@
             <dt>Checkout</dt><dd><code>{plan.checkout}</code></dd>
             <dt>Tab label</dt><dd><code>{plan.title}</code></dd>
             <dt>Harness</dt><dd><code>{plan.harness.name}</code> <span class="faint">{plan.harness.binary}</span></dd>
+            <dt>Model</dt><dd>{#if plan.model}<code>{plan.model}</code>{:else}<span class="faint">harness default</span>{/if}</dd>
           </dl>
           <pre class="mono fullprompt" dir="auto">{plan.prompt}</pre>
         </section>

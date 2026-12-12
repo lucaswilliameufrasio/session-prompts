@@ -289,6 +289,34 @@ test("web API: ambiguous workspace and missing harness are structured errors", (
     assert.equal(f.tabCreates().length, 0);
   }));
 
+test("web API: the model is validated per harness, shows in the plan, changes the digest and is recorded", () =>
+  withServer(async (f, s) => {
+    const id = await savePrompt(f, s);
+    const refused = await call(s, "POST", "/api/plan", { promptId: id, harness: "opencode", model: "p/m", workspace: "w2" });
+    assert.equal(refused.status, 422, refused.text);
+    assert.equal((refused.json as { errors: Obj[] }).errors[0]?.["code"], "model_unsupported");
+    assert.equal((refused.json as { errors: Obj[] }).errors[0]?.["field"], "model");
+
+    const without = await call(s, "POST", "/api/plan", { promptId: id, harness: "claude", workspace: "w2" });
+    const withModel = await call(s, "POST", "/api/plan", { promptId: id, harness: "claude", model: "opus", workspace: "w2" });
+    const planOf = (r: { json: unknown }) => r.json as { plan: { model: string | null; argv: string[] }; planDigest: string };
+    assert.equal(planOf(without).plan.model, null);
+    assert.equal(planOf(withModel).plan.model, "opus");
+    assert.ok(planOf(withModel).plan.argv.join(" ").includes("--model opus"));
+    assert.notEqual(planOf(without).planDigest, planOf(withModel).planDigest);
+
+    // A digest reviewed without the model is refused when the launch adds one.
+    const changed = await call(s, "POST", "/api/launch", { promptId: id, harness: "claude", model: "opus", workspace: "w2", planDigest: planOf(without).planDigest });
+    assert.equal(changed.status, 409, changed.text);
+    assert.equal(f.tabCreates().length, 0);
+
+    const launched = await call(s, "POST", "/api/launch", { promptId: id, harness: "claude", model: "opus", workspace: "w2", planDigest: planOf(withModel).planDigest });
+    assert.equal(launched.status, 200, launched.text);
+    assert.equal((launched.json as { report: Obj }).report["model"], "opus");
+    const history = await call(s, "GET", "/api/launches");
+    assert.ok(history.text.includes('"model":"opus"') || history.text.includes('"model": "opus"'), history.text);
+  }));
+
 test("web API: startup failure after the tab exists reports the tab and creates no second tab", () =>
   withServer(
     async (f, s) => {

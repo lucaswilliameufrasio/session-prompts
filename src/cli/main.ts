@@ -81,9 +81,14 @@ const REPLY_OPT: OptSpec = {
     "then [defaults] reply_language in config, else the language the person writes in. Never taken from the system settings.",
 };
 
+const MODEL_HELP =
+  "model id for the session, passed as the harness's own --model (claude, grok, antigravity; `agy models` lists ids). " +
+  "opencode has no interactive model flag, so --model with it is refused. Default: the project's saved model for that harness, else the harness's own";
+
 function herdrOpts(): OptSpec[] {
   return [
     { flag: "--harness", dest: "harness", kind: "string", help: "claude, opencode, grok or antigravity (default: project defaults, then [defaults] harness in config)" },
+    { flag: "--model", dest: "model", kind: "string", metavar: "ID", help: MODEL_HELP },
     { flag: "--workspace", dest: "workspace", kind: "string", help: "Herdr workspace id or unique label (default: project defaults, then config; never falls back to the active one)" },
     { flag: "--focus", dest: "focus", kind: "bool", help: "focus the new tab (default: do not steal focus)" },
     { flag: "--confirm-timeout", dest: "confirm_timeout", kind: "float", default: 20, help: "seconds to wait for confirmed startup" },
@@ -133,6 +138,8 @@ function printPlan(plan: LaunchPlan): number {
   out(
     `DRY RUN - nothing was created\n  Workspace: ${ws ? `${ws.label} (${ws.id})` : "-"}\n` +
       `  Checkout:  ${plan.checkout}\n  Harness:   ${plan.harness.name} (${plan.harness.binary})\n` +
+      `  Model:     ${plan.model ?? "harness default"}\n` +
+      `  Command:   ${plan.argv.slice(0, -1).map(shQuote).join(" ")} <the prompt below>\n` +
       `  Tab label: ${plan.title}\n` +
       "-".repeat(60),
   );
@@ -267,7 +274,7 @@ function cmdShow(args: Args, ctx: OpContext): number {
   }
   for (const launch of detail.launches) {
     out(
-      `  Launch #${launch.id}: ${launch.mode} ${launch.harness} ws=${launch.workspace_label || "-"} ` +
+      `  Launch #${launch.id}: ${launch.mode} ${launch.harness}${launch.model ? ` model=${launch.model}` : ""} ws=${launch.workspace_label || "-"} ` +
         `tab=${launch.tab_id || "-"} state=${launch.state} at ${ts(launch.created_at)}`,
     );
   }
@@ -343,6 +350,7 @@ async function cmdGenerate(args: Args, ctx: OpContext): Promise<number> {
       {
         taskRefs: args["refs"] as string[],
         harness: str(args, "harness"),
+        model: str(args, "model"),
         workspace: str(args, "workspace"),
         cwd: str(args, "cwd"),
         endpoint: str(args, "endpoint"),
@@ -360,6 +368,7 @@ async function cmdLaunch(args: Args, ctx: OpContext): Promise<number> {
       {
         promptId: num(args, "id"),
         harness: str(args, "harness"),
+        model: str(args, "model"),
         workspace: str(args, "workspace"),
         checkout: str(args, "cwd"),
         replyLanguage: str(args, "reply_language"),
@@ -377,6 +386,7 @@ async function cmdStart(args: Args, ctx: OpContext): Promise<number> {
       {
         taskRef: str(args, "ref"),
         harness: str(args, "harness"),
+        model: str(args, "model"),
         workspace: str(args, "workspace"),
         checkout: str(args, "cwd"),
         endpoint: str(args, "endpoint"),
@@ -397,6 +407,7 @@ async function cmdExec(args: Args, ctx: OpContext): Promise<number> {
       {
         promptId: num(args, "id"),
         harness: str(args, "harness"),
+        model: str(args, "model"),
         checkout: str(args, "cwd"),
         replyLanguage: str(args, "reply_language"),
         forExec: true,
@@ -420,6 +431,7 @@ function cmdHistory(args: Args, ctx: OpContext): number {
   for (const l of rows) {
     out(
       `#${l.id} ${ts(l.created_at)} ${l.mode.padEnd(8)} ${l.harness.padEnd(8)} ` +
+        (l.model ? `model=${l.model} ` : "") +
         `prompt=${l.prompt_id || "-"} ws=${l.workspace_label || "-"}(${l.workspace_id || "-"}) ` +
         `tab=${l.tab_id || "-"} pane=${l.pane_id || "-"} state=${l.state}` +
         (l.detail ? ` - ${l.detail}` : ""),
@@ -611,7 +623,7 @@ function cmdProjects(args: Args, ctx: OpContext): number {
 }
 
 function describeDefaults(d: ops.ProjectDefaultsRow): string {
-  return `${d.project_key}\n  checkout:  ${d.checkout ?? "-"}\n  harness:   ${d.harness ?? "-"}\n  workspace: ${d.workspace ?? "-"}`;
+  return `${d.project_key}\n  checkout:  ${d.checkout ?? "-"}\n  harness:   ${d.harness ?? "-"}\n  model:     ${d.model ?? "-"}\n  workspace: ${d.workspace ?? "-"}`;
 }
 
 async function cmdDefaults(args: Args, ctx: OpContext): Promise<number> {
@@ -638,10 +650,11 @@ async function cmdDefaults(args: Args, ctx: OpContext): Promise<number> {
     const checkout = str(args, "checkout");
     const harness = str(args, "harness");
     const workspace = str(args, "workspace");
-    if (!checkout && !harness && !workspace) {
-      throw new CliError("defaults set needs at least one of --checkout, --harness, --workspace");
+    const model = str(args, "model");
+    if (!checkout && !harness && !workspace && !model) {
+      throw new CliError("defaults set needs at least one of --checkout, --harness, --model, --workspace");
     }
-    const result = await ops.setDefaults(key, { checkout, harness, workspace }, ctx);
+    const result = await ops.setDefaults(key, { checkout, harness, workspace, model }, ctx);
     for (const warning of result.warnings) {
       out(`warning: ${warning}`);
     }
@@ -652,8 +665,8 @@ async function cmdDefaults(args: Args, ctx: OpContext): Promise<number> {
   }
   if (action === "unset") {
     const fields = (args["field"] as string[]).map((f) => {
-      if (!["checkout", "harness", "workspace"].includes(f)) {
-        throw new CliError(`unknown field ${f}; use checkout, harness or workspace`);
+      if (!["checkout", "harness", "workspace", "model"].includes(f)) {
+        throw new CliError(`unknown field ${f}; use checkout, harness, model or workspace`);
       }
       return f as ops.DefaultsField;
     });
@@ -850,8 +863,9 @@ const COMMANDS: Command[] = [
     options: [
       { flag: "--checkout", dest: "checkout", kind: "string", metavar: "P", help: "set: checkout directory" },
       { flag: "--harness", dest: "harness", kind: "string", metavar: "H", help: "set: harness" },
+      { flag: "--model", dest: "model", kind: "string", metavar: "ID", help: "set: model for the saved harness (applies only when that harness is launched)" },
       { flag: "--workspace", dest: "workspace", kind: "string", metavar: "W", help: "set: Herdr workspace id or unique label" },
-      { flag: "--field", dest: "field", kind: "append", metavar: "FIELD", help: "unset: only this field (checkout, harness, workspace); repeatable" },
+      { flag: "--field", dest: "field", kind: "append", metavar: "FIELD", help: "unset: only this field (checkout, harness, model, workspace); repeatable" },
       { flag: "--json", dest: "json", kind: "bool", help: "list: JSON output" },
     ],
     run: cmdDefaults,
@@ -916,6 +930,7 @@ const COMMANDS: Command[] = [
     positionals: [{ name: "id", kind: "int", nargs: "1" }],
     options: [
       { flag: "--harness", dest: "harness", kind: "string", help: "claude, opencode, grok or antigravity" },
+      { flag: "--model", dest: "model", kind: "string", metavar: "ID", help: MODEL_HELP },
       { flag: "--cwd", dest: "cwd", kind: "string", help: "checkout override" },
       { flag: "--dry-run", dest: "dry_run", kind: "bool", help: "print cwd and argv instead of running" },
       REPLY_OPT,

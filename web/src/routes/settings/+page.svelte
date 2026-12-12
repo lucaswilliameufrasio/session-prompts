@@ -19,6 +19,7 @@
 
   let checkout = $state("")
   let harness = $state("")
+  let model = $state("")
   let workspace = $state("")
   let saved = $state<ProjectDefaultsRow | null>(null)
   let fieldErrors = $state<Record<string, string>>({})
@@ -49,12 +50,13 @@
       saved = d
       checkout = d?.checkout ?? ""
       harness = d?.harness ?? ""
+      model = d?.model ?? ""
       workspace = d?.workspace ?? ""
     }).catch((e: Error) => (error = e.message))
   })
 
   const problems = $derived(doctor?.projectDefaults.find((p) => p.projectKey === selected)?.problems ?? [])
-  const dirty = $derived(selected !== "" && ((saved?.checkout ?? "") !== checkout || (saved?.harness ?? "") !== harness || (saved?.workspace ?? "") !== workspace))
+  const dirty = $derived(selected !== "" && ((saved?.checkout ?? "") !== checkout || (saved?.harness ?? "") !== harness || (saved?.model ?? "") !== model || (saved?.workspace ?? "") !== workspace))
 
   async function save() {
     saving = true
@@ -63,10 +65,11 @@
       const payload: Record<string, string> = { project: selected }
       if (checkout.trim()) payload["checkout"] = checkout.trim()
       if (harness) payload["harness"] = harness
+      if (model.trim()) payload["model"] = model.trim()
       if (workspace) payload["workspace"] = workspace
       const r = await api.post<{ defaults: ProjectDefaultsRow | null; warnings: string[] }>("/api/defaults", payload)
       // Fields cleared here are removed explicitly (set never clears a field).
-      const drop = (["checkout", "harness", "workspace"] as const).filter((f) => saved?.[f] && !payload[f])
+      const drop = (["checkout", "harness", "model", "workspace"] as const).filter((f) => saved?.[f] && !payload[f])
       saved = drop.length > 0 ? (await api.post<{ defaults: ProjectDefaultsRow | null }>("/api/defaults/unset", { project: selected, fields: drop })).defaults : r.defaults
       warnings = r.warnings
       toast(`Defaults saved for ${selected}`)
@@ -74,7 +77,7 @@
       void refreshHealth()
     } catch (e) {
       const err = e as ApiError
-      const field = err.field ?? (err.code.startsWith("workspace") ? "workspace" : err.code.startsWith("harness") ? "harness" : err.code.startsWith("checkout") ? "checkout" : "general")
+      const field = err.field ?? (err.code.startsWith("workspace") ? "workspace" : err.code.startsWith("harness") ? "harness" : err.code.startsWith("model") ? "model" : err.code.startsWith("checkout") ? "checkout" : "general")
       fieldErrors = { [field]: err.message }
       document.getElementById(field === "general" ? "sd-checkout" : `sd-${field}`)?.focus()
     } finally {
@@ -87,6 +90,7 @@
       saved = (await api.post<{ defaults: ProjectDefaultsRow | null }>("/api/defaults/unset", { project: selected })).defaults
       checkout = ""
       harness = ""
+      model = ""
       workspace = ""
       toast(`Defaults cleared for ${selected}`)
       await load()
@@ -180,6 +184,11 @@
               <span class="field-label">Default harness</span>
               <Segmented id="sd-harness" label="Default harness" options={[{ value: "", label: "not set" }, ...HARNESSES.map((h) => ({ value: h }))]} bind:value={harness} describedby="sd-harness-msg" />
               <p id="sd-harness-msg" class="helper {fieldErrors['harness'] ? 'error-text' : ''}">{fieldErrors["harness"] ?? (saved?.harness ? "set here" : "not set")}</p>
+            </div>
+            <div class="field">
+              <label for="sd-model">Default model</label>
+              <input id="sd-model" class="input mono" bind:value={model} spellcheck="false" placeholder="harness default" aria-invalid={!!fieldErrors["model"]} aria-describedby="sd-model-msg" />
+              <p id="sd-model-msg" class="helper {fieldErrors['model'] ? 'error-text' : ''}">{fieldErrors["model"] ?? (saved?.model ? "set here · only used with the default harness above" : "not set · needs a default harness; not available for opencode")}</p>
             </div>
             <div class="field">
               <label for="sd-workspace">Default workspace</label>
