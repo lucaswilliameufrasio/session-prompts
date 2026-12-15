@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-12-15
+
+### Bug Fixes
+
+- Confirm discarding review choices before switching tabs
+- Keep the current screen when an async launch finishes
+- Install web dev dependencies regardless of NODE_ENV
+- Escape leaves a text field when nothing else uses it; revisions page lets Escape close overlays
+
+### Features
+
+- Choose the agent model per launch with --model
+
+### Testing
+
+- Wait for the Herdr workspace choices before picking one
+- Wait for the workspace plan before launching
 ## [0.3.1] - 2026-12-08
 
 ### Bug Fixes
@@ -11,6 +28,10 @@ All notable changes to this project will be documented in this file.
 - Let bare task refs start with q, r or i in the Start tab
 - Take a paste in the Start tab before the field has the focus
 - Start a Start-tab ref with any single character, emoji included
+
+### Chores
+
+- V0.3.1
 
 ### Documentation
 
