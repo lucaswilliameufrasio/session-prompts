@@ -64,6 +64,8 @@
     <dd><code>{checkout ?? "—"}</code></dd>
     <dt>Harness</dt>
     <dd><code>{harness}</code></dd>
+    <dt>Model</dt>
+    <dd>{#if row.model}<code>{row.model}</code>{:else}<span class="faint">harness default</span>{/if}</dd>
     <dt>Task</dt>
     <dd>{#each taskKeys as k (k)}<code>{k}</code>{/each}{#if row.prompt_id !== null}<a href="/prompts/{row.prompt_id}">prompt #{row.prompt_id}</a>{:else}<span class="faint">{row.mode} · no saved prompt</span>{/if}</dd>
     <dt>Detail</dt>

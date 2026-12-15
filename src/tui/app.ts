@@ -627,10 +627,11 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
       fields: [
         { id: "def-checkout", label: "Checkout", kind: "input", value: current?.checkout ?? "", placeholder: "absolute path" },
         { id: "def-harness", label: "Harness", kind: "choice", value: current?.harness ?? "", choices: [{ value: "", label: "none" }, ...HARNESSES.map((h) => ({ value: h, label: h }))] },
+        { id: "def-model", label: "Model", kind: "input", value: current?.model ?? "", placeholder: "model id for the harness above (not opencode); empty: the harness default" },
         { id: "def-workspace", label: "Workspace", kind: "input", value: current?.workspace ?? "", placeholder: "Herdr workspace id or unique label" },
       ],
       onSubmit: () => {
-        const input = { checkout: fieldValue(form, "def-checkout") || null, harness: fieldValue(form, "def-harness") || null, workspace: fieldValue(form, "def-workspace") || null };
+        const input = { checkout: fieldValue(form, "def-checkout") || null, harness: fieldValue(form, "def-harness") || null, model: fieldValue(form, "def-model") || null, workspace: fieldValue(form, "def-workspace") || null };
         void ops.setDefaults(projectKey, input, ctx).then(
           (result) => {
             refresh();
@@ -663,6 +664,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
         { id: "rv-workspace", label: "Workspace", kind: "choice", value: "", choices: [] },
         { id: "rv-checkout", label: "Checkout", kind: "input", value: "", placeholder: "absolute path" },
         { id: "rv-reply", label: "Reply in", kind: "input", value: "", placeholder: "language tag, e.g. pt-BR (empty: the person's language)" },
+        { id: "rv-model", label: "Model", kind: "input", value: "", placeholder: "model id (not opencode); empty: the saved or harness default" },
       ],
       onSubmit: () => submitLaunch(),
     };
@@ -684,6 +686,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     const form = current.form;
     const overrides = {
       harness: fieldValue(form, "rv-harness") || current.input.harness || null,
+      model: fieldValue(form, "rv-model") || current.input.model || null,
       workspace: fieldValue(form, "rv-workspace") || current.input.workspace || null,
       replyLanguage: fieldValue(form, "rv-reply") || current.input.replyLanguage || null,
     };
@@ -817,7 +820,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     if (v.plan && v.errors.length === 0) {
       const p = v.plan;
       line(frame, 1, y++, `Workspace ${p.workspace ? `${p.workspace.label} (${p.workspace.id})${p.workspace.focused ? "" : " · not the focused one"}` : "-"}   from ${p.workspaceSource}`, frame.theme.muted);
-      line(frame, 1, y++, `Checkout from ${p.checkoutSource} · harness from ${p.harnessSource} · reply in ${p.replyLanguage.tag ?? "the person's language"}`, frame.theme.muted);
+      line(frame, 1, y++, `Checkout from ${p.checkoutSource} · harness from ${p.harnessSource} · model ${p.model ?? "harness default"}${p.model ? ` from ${p.modelSource}` : ""} · reply in ${p.replyLanguage.tag ?? "the person's language"}`, frame.theme.muted);
       const argv = p.argv.map((a, i) => (i === p.argv.length - 1 ? `'<prompt: ${p.prompt.split("\n").length} lines>'` : a.includes(" ") ? `'${a}'` : a)).join(" ");
       y = para(frame, 1, y, `$ ${argv}`, frame.theme.code);
       y++;
@@ -859,7 +862,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
     y = narrow ? y + 1 : y + 2;
     line(frame, 1, y++, `Workspace ${r.workspaceLabel} (${r.workspaceId})   Tab ${r.tabId ?? "-"}   Pane ${r.paneId ?? "-"}`);
     line(frame, 1, y++, `Checkout  ${r.checkout}`);
-    line(frame, 1, y++, `Harness   ${r.harness}`);
+    line(frame, 1, y++, `Harness   ${r.harness}${r.model ? ` · model ${r.model}` : ""}`);
     if (r.detail) {
       y = para(frame, 1, y, r.detail, r.startup === "confirmed" ? frame.theme.muted : headStyle);
     }
@@ -981,7 +984,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
           { text: `${glyph} ${l.state}`.padEnd(14), style },
           { text: when(l.created_at).padEnd(17), style: frame.theme.muted },
           { text: `${l.mode}`.padEnd(9) },
-          { text: `${l.harness}`.padEnd(12) },
+          { text: `${l.harness}${l.model ? ` ${l.model}` : ""}`.padEnd(12) },
           { text: `${l.workspace_label ?? "-"} (${l.workspace_id ?? "-"}) ${l.tab_id ?? ""}`.padEnd(24) },
           { text: l.task_keys, style: frame.theme.muted },
         ],
@@ -999,7 +1002,7 @@ export function createTuiApp(options: TuiOptions = {}): AppOptions {
       cells: [
         { text: p.projectKey.padEnd(44).slice(0, 44) },
         { text: `${p.activePrompts} active`.padEnd(10), style: frame.theme.muted },
-        { text: p.defaults ? `checkout ${p.defaults.checkout ?? "-"} · harness ${p.defaults.harness ?? "-"} · workspace ${p.defaults.workspace ?? "-"}` : "no defaults", style: p.defaults ? undefined : frame.theme.muted },
+        { text: p.defaults ? `checkout ${p.defaults.checkout ?? "-"} · harness ${p.defaults.harness ?? "-"}${p.defaults.model ? ` (${p.defaults.model})` : ""} · workspace ${p.defaults.workspace ?? "-"}` : "no defaults", style: p.defaults ? undefined : frame.theme.muted },
       ],
     })), cursor.settings);
   }

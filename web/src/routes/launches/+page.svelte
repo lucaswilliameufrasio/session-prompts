@@ -57,7 +57,7 @@
     <div class="tablewrap">
       <table>
         <thead>
-          <tr><th>Launch</th><th>Outcome</th><th>Prompt or task</th><th>Harness</th><th>Workspace</th><th>Tab</th><th>When</th></tr>
+          <tr><th>Launch</th><th>Outcome</th><th>Prompt or task</th><th>Harness · model</th><th>Workspace</th><th>Tab</th><th>When</th></tr>
         </thead>
         <tbody>
           {#each shown as r (r.id)}
@@ -67,7 +67,7 @@
               <td><a class="mono" href="/launches/{r.id}">#{r.id}</a></td>
               <td><span class="oc"><ProofLadder {cells} size="small" /><Badge kind={badge[o].kind} label={badge[o].label} /></span></td>
               <td>{#if r.prompt_id !== null}<a href="/prompts/{r.prompt_id}">#{r.prompt_id}</a>{:else}<span class="faint">{r.mode}</span>{/if} {#each JSON.parse(r.task_keys || "[]") as string[] as k (k)}<code class="faint" title={k}>{middle(k, 40)}</code> {/each}</td>
-              <td><code>{r.harness}</code></td>
+              <td><code>{r.harness}</code>{#if r.model} <code class="faint">{r.model}</code>{/if}</td>
               <td>{#if r.workspace_id}<code>{r.workspace_label} ({r.workspace_id})</code>{:else}<span class="faint">—</span>{/if}</td>
               <td><code>{r.tab_id ?? "—"}</code></td>
               <td><span title={absTime(r.created_at)}>{ago(r.created_at)}</span></td>

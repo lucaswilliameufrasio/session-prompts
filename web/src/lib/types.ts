@@ -40,6 +40,7 @@ export interface LaunchRow {
   prompt_id: number | null
   task_keys: string
   harness: string
+  model: string | null
   workspace_id: string | null
   workspace_label: string | null
   tab_id: string | null
@@ -145,6 +146,7 @@ export interface ProjectDefaultsRow {
   project_key: string
   checkout: string | null
   harness: string | null
+  model: string | null
   workspace: string | null
   updated_at: number
 }
@@ -175,6 +177,8 @@ export interface LaunchPlan {
   checkoutSource: ValueSource
   harness: { name: string; binary: string; agentName: string }
   harnessSource: ValueSource
+  model: string | null
+  modelSource: ValueSource
   workspace: { id: string; label: string; focused: boolean } | null
   workspaceSource: ValueSource
   replyLanguage: ReplyLanguage
@@ -191,6 +195,7 @@ export interface LaunchReport {
   workspaceLabel: string
   checkout: string
   harness: string
+  model: string | null
   tabId: string | null
   paneId: string | null
   tabCreated: boolean
@@ -256,6 +261,7 @@ export interface ReviewInput {
   promptId?: number
   taskRef?: string
   harness?: string
+  model?: string
   workspace?: string
   checkout?: string
   endpoint?: string

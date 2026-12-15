@@ -15,6 +15,7 @@
 
   let refs = $state(page.url.searchParams.get("refs") ?? "")
   let harness = $state("")
+  let model = $state("")
   let workspace = $state("")
   let cwd = $state("")
   let endpoint = $state("local")
@@ -28,6 +29,7 @@
     return {
       taskRefs: refs.split(/[\n,]/u).map((s) => s.trim()).filter(Boolean),
       harness: harness || null,
+      model: model.trim() || null,
       workspace: workspace || null,
       cwd: cwd.trim() || null,
       endpoint,
@@ -112,6 +114,11 @@
         <Segmented label="Harness" options={[{ value: "", label: "default" }, ...HARNESSES.map((h) => ({ value: h }))]} bind:value={harness} />
       </div>
       <div class="field">
+        <label for="gen-model">Model</label>
+        <input id="gen-model" class="input mono" bind:value={model} spellcheck="false" placeholder="harness default" aria-describedby="gen-model-help" />
+        <p id="gen-model-help" class="helper">Passed as the harness's own --model (claude, grok, antigravity). Not available for opencode.</p>
+      </div>
+      <div class="field">
         <label for="gen-ws">Workspace</label>
         <WorkspacePicker id="gen-ws" bind:value={workspace} />
       </div>
@@ -139,6 +146,7 @@
         <dt>Tasks</dt><dd>{#each plan.taskKeys as k (k)}<code>{k}</code>{/each}</dd>
         <dt>Directory</dt><dd><code>{plan.checkout}</code> <span class="faint">· {sourceLabel(plan.checkoutSource)}</span></dd>
         <dt>Harness</dt><dd><code>{plan.harness.name}</code> <span class="faint">· {sourceLabel(plan.harnessSource)}</span></dd>
+        <dt>Model</dt><dd>{#if plan.model}<code>{plan.model}</code> <span class="faint">· {sourceLabel(plan.modelSource)}</span>{:else}<span class="faint">harness default</span>{/if}</dd>
         <dt>Workspace</dt><dd><code>{plan.workspace?.label} ({plan.workspace?.id})</code> <span class="faint">· {sourceLabel(plan.workspaceSource)}</span></dd>
         <dt>Tab label</dt><dd><code>{plan.title}</code></dd>
       </dl>

@@ -5,5 +5,6 @@ import type { LaunchRow, PromptRow } from "./types"
 export function promptCommands(prompt: PromptRow, last: LaunchRow | null): string {
   const h = last?.harness ?? "<claude|opencode|grok|antigravity>"
   const w = last?.workspace_id ? shq(last.workspace_id) : "<workspace-id-or-label>"
-  return `session-prompts launch ${prompt.id} --harness ${h} --workspace ${w}\n# without Herdr, in the current terminal:\nsession-prompts exec ${prompt.id} --harness ${h}`
+  const m = last?.model ? ` --model ${shq(last.model)}` : ""
+  return `session-prompts launch ${prompt.id} --harness ${h}${m} --workspace ${w}\n# without Herdr, in the current terminal:\nsession-prompts exec ${prompt.id} --harness ${h}${m}`
 }

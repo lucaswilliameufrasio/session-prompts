@@ -198,7 +198,7 @@ test("doctor reports missing harness and unreachable herdr without changing anyt
     // With a database and a reachable (fake) Herdr.
     f.run(["add", "-", "--task", "gh:owner-a/app#5"], { input: "x\n" });
     const ok = f.run(["doctor"]).stdout;
-    assert.ok(ok.includes("schema 2") && ok.includes("1 prompts (1 active)"), ok);
+    assert.ok(ok.includes("schema 3") && ok.includes("1 prompts (1 active)"), ok);
     assert.ok(ok.includes("alpha (w1), beta (w2)"));
   }));
 
@@ -269,7 +269,7 @@ test("v0.1 and v0.2 databases are migrated in place and keep deduplicating", asy
       assert.ok(tables.includes("prompt_versions") && tables.includes("project_defaults"), tables.join(","));
       const cols = (db.prepare("PRAGMA table_info(prompts)").all() as { name: string }[]).map((c) => c.name);
       assert.ok(cols.includes("reply_language"));
-      assert.equal((db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "2");
+      assert.equal((db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "3");
       db.close();
       // Edits work on a migrated database.
       f.run(["edit", "1", "--file", "-"], { input: "New legacy body\n" });

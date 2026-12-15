@@ -64,6 +64,8 @@ export interface LaunchReport {
   workspaceLabel: string;
   checkout: string;
   harness: string;
+  /** The model passed to the harness, or null when the harness picked its own. */
+  model: string | null;
   tabId: string | null;
   paneId: string | null;
   tabCreated: boolean;
@@ -92,6 +94,7 @@ export function renderLaunchReport(r: LaunchReport): string {
     `  Pane:       ${r.paneId || "-"}`,
     `  Checkout:   ${r.checkout}`,
     `  Harness:    ${r.harness}`,
+    `  Model:      ${r.model ?? "harness default"}`,
     `  Tab created:       ${r.tabCreated ? "yes" : "no"}`,
     `  Command submitted: ${r.submitted ? "yes" : "no"}`,
     `  Startup:           ${r.startup}` + (r.detail ? ` - ${r.detail}` : ""),
@@ -284,6 +287,7 @@ export interface HerdrLaunchOptions {
   store: Store;
   herdr: Herdr;
   harness: Harness;
+  model?: string | null;
   workspace: Workspace;
   checkout: string;
   title: string;
@@ -298,12 +302,14 @@ export interface HerdrLaunchOptions {
 export async function launchInHerdr(options: HerdrLaunchOptions): Promise<LaunchReport> {
   const { store, herdr, harness, workspace: space } = options;
   const cwd = validateCheckout(options.checkout);
-  const argv = harnessArgv(harness, options.prompt, cwd, options.title);
+  const model = options.model ?? null;
+  const argv = harnessArgv(harness, options.prompt, cwd, options.title, model);
   const launchId = store.createLaunch({
     mode: options.mode,
     prompt_id: options.promptId ?? null,
     task_keys: options.taskKeys ?? [],
     harness: harness.name,
+    model,
     workspace_id: space.workspaceId,
     workspace_label: space.label,
     checkout: cwd,
@@ -316,6 +322,7 @@ export async function launchInHerdr(options: HerdrLaunchOptions): Promise<Launch
     workspaceLabel: space.label,
     checkout: cwd,
     harness: harness.name,
+    model,
     tabId: null,
     paneId: null,
     tabCreated: false,
@@ -390,6 +397,7 @@ export async function launchInHerdr(options: HerdrLaunchOptions): Promise<Launch
 export function execHere(options: {
   store: Store;
   harness: Harness;
+  model?: string | null;
   checkout: string;
   title: string;
   prompt: string;
@@ -397,12 +405,14 @@ export function execHere(options: {
   taskKeys: string[];
 }): number {
   const cwd = validateCheckout(options.checkout);
-  const argv = harnessArgv(options.harness, options.prompt, cwd, options.title);
+  const model = options.model ?? null;
+  const argv = harnessArgv(options.harness, options.prompt, cwd, options.title, model);
   options.store.createLaunch({
     mode: "exec",
     prompt_id: options.promptId,
     task_keys: options.taskKeys,
     harness: options.harness.name,
+    model,
     checkout: cwd,
     state: "exec",
     prompt_text: options.prompt,

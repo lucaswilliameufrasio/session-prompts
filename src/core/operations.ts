@@ -18,7 +18,7 @@ import type { CriterionResult, LedgerSummary } from "./acceptance.ts";
 import { Config, configPath, dataDir, defaultDbPath, ENTRYPOINT, findGitRoot, loadConfig, TOOLKIT_ROOT, toolkitVersion } from "./config.ts";
 import { SpError, ValidationFailed } from "./errors.ts";
 import type { ValidationError } from "./errors.ts";
-import { canonicalHarness, HARNESSES, harnessArgv, harnessCandidate, resolveHarness } from "./harness.ts";
+import { canonicalHarness, HARNESSES, harnessArgv, harnessCandidate, resolveHarness, validateModel } from "./harness.ts";
 import type { Harness, HarnessName } from "./harness.ts";
 import { Herdr, herdrBinary, resolveWorkspaceIn } from "./herdr.ts";
 import type { Workspace } from "./herdr.ts";
@@ -592,7 +592,7 @@ export function listTasks(ctx?: OpContext): TaskRow[] {
 
 // --- project defaults -------------------------------------------------------------
 
-export type DefaultsField = "checkout" | "harness" | "workspace";
+export type DefaultsField = "checkout" | "harness" | "workspace" | "model";
 
 export function resolveProjectKey(keyOrRef: string): string {
   return parseProjectKey(keyOrRef);
@@ -613,6 +613,8 @@ export interface SetDefaultsInput {
   checkout?: string | null;
   harness?: string | null;
   workspace?: string | null;
+  /** Saved together with the project's harness; it only applies when that harness is the one launched. */
+  model?: string | null;
 }
 
 export interface SetDefaultsResult {
@@ -656,11 +658,24 @@ export async function setDefaults(keyOrRef: string, input: SetDefaultsInput, ctx
   }
   return withStore(ctx, (store) => {
     const existing = store.getProjectDefaults(key);
+    const nextHarness = harness ?? existing?.harness ?? null;
+    let model: string | null = existing?.model ?? null;
+    if (input.model) {
+      if (nextHarness === null) {
+        throw new SpError("model_invalid", "a default model needs a default harness: pass --harness too (a model id belongs to one harness)", "model");
+      }
+      model = validateModel(nextHarness as HarnessName, input.model);
+    } else if (model !== null && harness !== undefined && harness !== existing?.harness) {
+      // The saved model belonged to the previous harness; do not carry it over silently.
+      model = null;
+      warnings.push(`the saved default model was cleared because the default harness changed to ${harness}`);
+    }
     store.putProjectDefaults({
       project_key: key,
       checkout: checkout ?? existing?.checkout ?? null,
-      harness: harness ?? existing?.harness ?? null,
+      harness: nextHarness,
       workspace: workspace ?? existing?.workspace ?? null,
+      model,
     });
     return { defaults: store.getProjectDefaults(key), warnings };
   });
@@ -674,12 +689,14 @@ export function unsetDefaults(keyOrRef: string, fields?: DefaultsField[] | null,
     if (existing === null) {
       throw new SpError("not_found", `no defaults saved for ${key}`);
     }
-    const drop = new Set<DefaultsField>(fields && fields.length > 0 ? fields : ["checkout", "harness", "workspace"]);
+    const drop = new Set<DefaultsField>(fields && fields.length > 0 ? fields : ["checkout", "harness", "workspace", "model"]);
     store.putProjectDefaults({
       project_key: key,
       checkout: drop.has("checkout") ? null : existing.checkout,
       harness: drop.has("harness") ? null : existing.harness,
       workspace: drop.has("workspace") ? null : existing.workspace,
+      // A model without its harness means nothing, so dropping the harness drops the model.
+      model: drop.has("model") || drop.has("harness") ? null : existing.model,
     });
     return store.getProjectDefaults(key);
   });
@@ -701,6 +718,9 @@ export interface LaunchPlan {
   checkoutSource: ValueSource;
   harness: Harness;
   harnessSource: ValueSource;
+  /** The model passed to the harness, or null for the harness's own default. */
+  model: string | null;
+  modelSource: ValueSource;
   /** Null for exec plans (no Herdr). */
   workspace: { id: string; label: string; focused: boolean } | null;
   workspaceSource: ValueSource;
@@ -720,6 +740,8 @@ export interface LaunchPlanInput {
   /** ... or a task reference (start, no saved prompt). */
   taskRef?: string | null;
   harness?: string | null;
+  /** Model id for the harness (`--model`); default: the project's saved model for that harness. */
+  model?: string | null;
   workspace?: string | null;
   checkout?: string | null;
   endpoint?: string | null;
@@ -776,6 +798,33 @@ function harnessFrom(picked: Picked<string>, config: Config, projectKey: string 
     errors.push(err);
     return null;
   }
+}
+
+/**
+ * The model for a resolved harness: an explicit one is validated against the harness
+ * (refused when it has no model flag); the project's saved model only applies when it was
+ * saved for this very harness, so overriding --harness never sends one harness's id to another.
+ */
+function modelFrom(
+  explicit: string | null | undefined,
+  saved: ProjectDefaultsRow | null,
+  harness: Harness | null,
+  errors: ValidationError[],
+): Picked<string> {
+  if (harness === null) {
+    return { value: null, source: "none" };
+  }
+  try {
+    if (explicit) {
+      return { value: validateModel(harness.name, explicit), source: "option" };
+    }
+    if (saved?.model && saved.harness === harness.name) {
+      return { value: validateModel(harness.name, saved.model), source: "project_default" };
+    }
+  } catch (error) {
+    errors.push(errorOf(error));
+  }
+  return { value: null, source: "none" };
 }
 
 async function workspaceFrom(picked: Picked<string>, projectKey: string | null, errors: ValidationError[]): Promise<Workspace | null> {
@@ -850,6 +899,7 @@ export async function resolveLaunchPlan(input: LaunchPlanInput, ctx?: OpContext)
 
     const harnessPick = pick<string>([input.harness, "option"], [saved?.harness, "project_default"], [config.defaults["harness"], "config"]);
     const harness = harnessFrom(harnessPick, config, projectKey, errors);
+    const modelPick = modelFrom(input.model, saved, harness, errors);
 
     const workspacePick = pick<string>([input.workspace, "option"], [saved?.workspace, "project_default"], [config.defaults["workspace"], "config"]);
     if (!input.forExec && workspacePick.value === null) {
@@ -942,12 +992,14 @@ export async function resolveLaunchPlan(input: LaunchPlanInput, ctx?: OpContext)
         checkoutSource: checkoutPick.source,
         harness,
         harnessSource: harnessPick.source,
+        model: modelPick.value,
+        modelSource: modelPick.source,
         workspace: workspace ? { id: workspace.workspaceId, label: workspace.label, focused: workspace.focused } : null,
         workspaceSource: input.forExec ? "none" : workspacePick.source,
         replyLanguage: reply,
         endpoint,
         prompt: text,
-        argv: harnessArgv(harness, text, checkout, title),
+        argv: harnessArgv(harness, text, checkout, title, modelPick.value),
       },
     };
   } finally {
@@ -958,6 +1010,7 @@ export async function resolveLaunchPlan(input: LaunchPlanInput, ctx?: OpContext)
 export interface GeneratePlanInput {
   taskRefs: string[];
   harness?: string | null;
+  model?: string | null;
   workspace?: string | null;
   /** Directory for the drafting session (default: the one shared checkout, else the drafts dir). */
   cwd?: string | null;
@@ -991,6 +1044,7 @@ export async function resolveGeneratePlan(input: GeneratePlanInput, ctx?: OpCont
     const saved = projectKey ? store.getProjectDefaults(projectKey) : null;
     const harnessPick = pick<string>([input.harness, "option"], [saved?.harness, "project_default"], [config.defaults["harness"], "config"]);
     const harness = harnessFrom(harnessPick, config, projectKey, errors);
+    const modelPick = modelFrom(input.model, saved, harness, errors);
     const workspacePick = pick<string>([input.workspace, "option"], [saved?.workspace, "project_default"], [config.defaults["workspace"], "config"]);
     if (workspacePick.value === null) {
       errors.push({ code: "workspace_required", message: "--workspace <id-or-label> is required", field: "workspace" });
@@ -1056,12 +1110,14 @@ export async function resolveGeneratePlan(input: GeneratePlanInput, ctx?: OpCont
         checkoutSource: cwdSource,
         harness,
         harnessSource: harnessPick.source,
+        model: modelPick.value,
+        modelSource: modelPick.source,
         workspace: { id: workspace.workspaceId, label: workspace.label, focused: workspace.focused },
         workspaceSource: workspacePick.source,
         replyLanguage: reply,
         endpoint,
         prompt: text,
-        argv: harnessArgv(harness, text, cwd, title),
+        argv: harnessArgv(harness, text, cwd, title, modelPick.value),
       },
     };
   } finally {
@@ -1092,6 +1148,7 @@ export async function launch(plan: LaunchPlan, options: LaunchOptions = {}, ctx?
       store,
       herdr: new Herdr(),
       harness,
+      model: plan.model,
       workspace,
       checkout: plan.checkout,
       title: plan.title,
@@ -1122,7 +1179,7 @@ export async function startGenerate(
 export function execInTerminal(plan: LaunchPlan, ctx?: OpContext): number {
   const harness = resolveHarness(plan.harness.name, loadConfig());
   return withStore(ctx, (store) =>
-    execHere({ store, harness, checkout: plan.checkout, title: plan.title, prompt: plan.prompt, promptId: plan.promptId, taskKeys: plan.taskKeys }),
+    execHere({ store, harness, model: plan.model, checkout: plan.checkout, title: plan.title, prompt: plan.prompt, promptId: plan.promptId, taskKeys: plan.taskKeys }),
   );
 }
 

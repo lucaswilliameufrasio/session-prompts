@@ -22,7 +22,7 @@ import type { TaskInfo } from "./sources.ts";
 import type { TaskRef } from "./taskref.ts";
 import { exists, expandUser, nowSeconds, pyRstrip, pyStrip, resolvePath } from "./util.ts";
 
-export const SCHEMA_VERSION = "2";
+export const SCHEMA_VERSION = "3";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS launches (
     prompt_id       INTEGER REFERENCES prompts(id),
     task_keys       TEXT NOT NULL DEFAULT '[]',
     harness         TEXT NOT NULL,
+    model           TEXT,                -- v0.4: model picked for the session; launch metadata only
     workspace_id    TEXT,
     workspace_label TEXT,
     tab_id          TEXT,
@@ -110,6 +111,7 @@ CREATE TABLE IF NOT EXISTS project_defaults (
     checkout    TEXT,
     harness     TEXT,
     workspace   TEXT,
+    model       TEXT,                    -- v0.4: only applies together with the saved harness
     updated_at  REAL NOT NULL
 );
 `;
@@ -178,6 +180,7 @@ export interface LaunchRow {
   prompt_id: number | null;
   task_keys: string;
   harness: string;
+  model: string | null;
   workspace_id: string | null;
   workspace_label: string | null;
   tab_id: string | null;
@@ -207,6 +210,7 @@ export interface ProjectDefaultsRow {
   checkout: string | null;
   harness: string | null;
   workspace: string | null;
+  model: string | null;
   updated_at: number;
 }
 
@@ -224,6 +228,7 @@ export interface LaunchFields {
   prompt_id?: number | null;
   task_keys?: string[];
   harness?: string;
+  model?: string | null;
   workspace_id?: string | null;
   workspace_label?: string | null;
   tab_id?: string | null;
@@ -286,6 +291,13 @@ export class Store {
       if (!columns.has("reply_language")) {
         // databases created by v0.1.0
         this.db.exec("ALTER TABLE prompts ADD COLUMN reply_language TEXT");
+      }
+      for (const [table, column] of [["launches", "model"], ["project_defaults", "model"]] as const) {
+        const have = new Set((this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
+        if (!have.has(column)) {
+          // databases created before v0.4
+          this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+        }
       }
       this.db.exec("CREATE INDEX IF NOT EXISTS prompt_versions_prompt ON prompt_versions(prompt_id, version)");
       this.db.prepare("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)").run(SCHEMA_VERSION);
@@ -612,17 +624,17 @@ export class Store {
   }
 
   putProjectDefaults(row: Omit<ProjectDefaultsRow, "updated_at">): void {
-    if (row.checkout === null && row.harness === null && row.workspace === null) {
+    if (row.checkout === null && row.harness === null && row.workspace === null && row.model === null) {
       this.db.prepare("DELETE FROM project_defaults WHERE project_key = ?").run(row.project_key);
       return;
     }
     this.db
       .prepare(
-        `INSERT INTO project_defaults(project_key, checkout, harness, workspace, updated_at) VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO project_defaults(project_key, checkout, harness, workspace, model, updated_at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(project_key) DO UPDATE SET checkout = excluded.checkout, harness = excluded.harness,
-           workspace = excluded.workspace, updated_at = excluded.updated_at`,
+           workspace = excluded.workspace, model = excluded.model, updated_at = excluded.updated_at`,
       )
-      .run(row.project_key, row.checkout, row.harness, row.workspace, nowSeconds());
+      .run(row.project_key, row.checkout, row.harness, row.workspace, row.model, nowSeconds());
   }
 
   // --- launches --------------------------------------------------------------
